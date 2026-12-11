@@ -41,7 +41,7 @@ const signal = new AbortController().signal;
 
 async function countRows(memory: MemoryFunctions): Promise<number | null> {
   const answer = await memory.getRows(
-    { ...BASE, limit: 0, want: { count: true } },
+    { ...BASE, limit: 0, includeCount: true },
     signal,
   );
   return "count" in answer ? (answer.count ?? null) : null;
@@ -64,7 +64,7 @@ describe("the in-memory source", () => {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["done"] }],
       },
-      { totals: true },
+      { includeTotals: true },
       signal,
     );
     const done = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36];
@@ -89,7 +89,9 @@ describe("the in-memory source", () => {
       { ...TEST_DEF, totalFields: undefined },
       ROWS,
     );
-    expect(await bare.getSummary(BASE, { totals: true }, signal)).toEqual({
+    expect(
+      await bare.getSummary(BASE, { includeTotals: true }, signal),
+    ).toEqual({
       totals: [],
     });
   });
@@ -116,7 +118,7 @@ describe("the in-memory source", () => {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["done"] }],
       },
-      { count: true },
+      { includeCount: true },
       signal,
     );
     expect(count).toBe(11);
@@ -124,7 +126,7 @@ describe("the in-memory source", () => {
       BASE,
       ["open"],
       0,
-      { transitions: true },
+      { includeTransitions: true },
       signal,
     );
     expect(answered.transitions).toEqual([
@@ -230,7 +232,7 @@ describe("rows still on their way", () => {
     const page = source.listRows(defaultQuery(TEST_DEF), 10, signal);
     const summary = source.getSummary(
       defaultQuery(TEST_DEF),
-      { count: true },
+      { includeCount: true },
       signal,
     );
     resolve([{ id: "a", total: 1 }]);
@@ -312,7 +314,13 @@ describe("lane reads under Match any", () => {
     ).length;
     const {
       lanes: [page],
-    } = await source.getLanes(query, ["open"], 1000, { counts: true }, signal);
+    } = await source.getLanes(
+      query,
+      ["open"],
+      1000,
+      { includeCounts: true },
+      signal,
+    );
     expect(page.count).toBe(expected);
     expect(page.rows).toHaveLength(expected);
   });

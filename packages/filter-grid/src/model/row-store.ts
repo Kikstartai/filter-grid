@@ -1,7 +1,7 @@
 import type {
   DataSource,
   PageResult,
-  RowsWant,
+  SummaryIncludes,
   Summary,
 } from "./data-source.ts";
 import type { Listener } from "./store.ts";
@@ -34,12 +34,12 @@ export type RowChange =
   | { type: "reloaded" };
 
 export interface CarriedAsk {
-  want: RowsWant;
+  includes: SummaryIncludes;
   epoch: number;
 }
 
 export interface SummaryCarrier {
-  want: (query: QueryState) => CarriedAsk;
+  ask: (query: QueryState) => CarriedAsk;
   take: (query: QueryState, asked: CarriedAsk, summary: Summary) => void;
 }
 
@@ -144,12 +144,12 @@ export function createRowStore(
       const first = base.pages === 0;
       // The summaries that start on the same change set themselves loading in this task, so the first page asks for them a microtask later.
       await Promise.resolve();
-      const asked = first && carrier ? carrier.want(query) : null;
+      const asked = first && carrier ? carrier.ask(query) : null;
       const page = await source.listRows(
         { ...query, cursor: first ? query.cursor : base.nextCursor },
         pageSize,
         controller.signal,
-        asked?.want ?? {},
+        asked?.includes ?? {},
       );
       if (controller.signal.aborted) {
         return;

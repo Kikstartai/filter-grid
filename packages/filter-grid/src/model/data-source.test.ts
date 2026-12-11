@@ -45,9 +45,9 @@ describe("mapping a source's queries", () => {
     });
     mapped.capabilities.allows(BASE);
     await mapped.listRows(BASE, 10, signal);
-    await mapped.getSummary(BASE, { count: true }, signal);
+    await mapped.getSummary(BASE, { includeCount: true }, signal);
     await mapped.listGroups(BASE, signal);
-    await mapped.getLanes(BASE, ["open"], 0, { counts: true }, signal);
+    await mapped.getLanes(BASE, ["open"], 0, { includeCounts: true }, signal);
     await mapped.export(BASE, { columns: [], fileName: "x.csv" }, signal);
     expect(seen).toEqual([
       "allows:check",
@@ -75,7 +75,7 @@ describe("a server grid's functions", () => {
       rows,
       nextCursor: null,
     });
-    expect(seen[0]).toMatchObject({ limit: 25, want: {}, sort: BASE.sort });
+    expect(seen[0]).toMatchObject({ limit: 25, sort: BASE.sort });
     expect(Object.values(source.features).every((on) => !on)).toBe(true);
     await expect(
       source.getLanes(BASE, ["open"], 10, {}, signal),
@@ -127,7 +127,7 @@ describe("a server grid's functions", () => {
       params: { limit: 5 },
     });
     const thrown = await source
-      .getLanes(BASE, ["open"], 0, { counts: true }, signal)
+      .getLanes(BASE, ["open"], 0, { includeCounts: true }, signal)
       .catch((error: unknown) => toProblem(error));
     expect(thrown).toEqual({ code: "query_timeout", params: {} });
   });
@@ -149,10 +149,12 @@ describe("a server grid's functions", () => {
     };
     await source.listRows(withPeriod, 10, signal);
     expect(queries[0].filters.map((filter) => filter.op)).toEqual(["between"]);
-    expect(await source.getSummary(BASE, { count: true }, signal)).toEqual({
+    expect(
+      await source.getSummary(BASE, { includeCount: true }, signal),
+    ).toEqual({
       count: 1,
     });
-    expect(queries[1]).toMatchObject({ limit: 0, want: { count: true } });
+    expect(queries[1]).toMatchObject({ limit: 0, includeCount: true });
     const request = { columns: ["total"], fileName: "rows.csv" };
     await source.export(BASE, request, signal);
     expect(queries[2]).toMatchObject(request);

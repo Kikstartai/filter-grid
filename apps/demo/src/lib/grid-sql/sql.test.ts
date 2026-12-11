@@ -122,7 +122,7 @@ describe("counts and totals", () => {
     const answer = await sqlRows(execute, TEST_DEF.table, bare, {
       ...BASE,
       limit: 0,
-      want: { totals: true },
+      includeTotals: true,
     });
     expect(answer.totals).toEqual([]);
     expect(sent).toEqual([]);

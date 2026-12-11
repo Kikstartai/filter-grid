@@ -80,7 +80,7 @@ describe("the board slot", () => {
       {
         ...memory,
         getLanes: (request, signal) => {
-          asked.push(request.want.transitions === true);
+          asked.push(request.includeTransitions === true);
           return memory.getLanes(request, signal);
         },
       },

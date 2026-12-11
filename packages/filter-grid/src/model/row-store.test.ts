@@ -39,17 +39,17 @@ interface Calls {
 
 function createSource(calls: Calls): DataSource {
   return createTestSource(SERVER, {
-    listRows: async (query, _limit, _signal, want) => {
+    listRows: async (query, _limit, _signal, includes) => {
       calls.pages.push(query);
-      if (want?.count) {
+      if (includes?.includeCount) {
         calls.counts.push(query);
         return { rows: ROWS, nextCursor: null, count: 3 };
       }
       return { rows: ROWS, nextCursor: null };
     },
-    getSummary: async (query, want) => {
+    getSummary: async (query, includes) => {
       calls.counts.push(query);
-      return want.count ? { count: 3 } : {};
+      return includes.includeCount ? { count: 3 } : {};
     },
   });
 }
@@ -218,11 +218,11 @@ describe("the summaries' gate", () => {
     const calls: Calls = { pages: [], counts: [] };
     let refuse = false;
     const source = createTestSource(SERVER, {
-      listRows: async (query, _limit, _signal, want) => {
+      listRows: async (query, _limit, _signal, includes) => {
         if (refuse) {
           throw new SourceError("filter_not_indexed", { field: "note" });
         }
-        if (want?.count) {
+        if (includes?.includeCount) {
           calls.counts.push(query);
           return { rows: ROWS, nextCursor: null, count: 3 };
         }

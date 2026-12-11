@@ -77,18 +77,18 @@ export function createTestSource(
     features: ALL_FEATURES,
     listRows: async () => ({ rows: [], nextCursor: null }),
     getRow: async () => null,
-    getSummary: async (_query, want) => ({
-      ...(want.count ? { count: 0 } : {}),
-      ...(want.totals ? { totals: [] } : {}),
+    getSummary: async (_query, includes) => ({
+      ...(includes.includeCount ? { count: 0 } : {}),
+      ...(includes.includeTotals ? { totals: [] } : {}),
     }),
-    getLanes: async (_query, lanes, _limit, want) => ({
+    getLanes: async (_query, lanes, _limit, includes) => ({
       lanes: lanes.map((lane) => ({
         lane,
         rows: [],
         nextCursor: null,
-        ...(want.counts ? { count: 0 } : {}),
+        ...(includes.includeCounts ? { count: 0 } : {}),
       })),
-      ...(want.transitions ? { transitions: [] } : {}),
+      ...(includes.includeTransitions ? { transitions: [] } : {}),
     }),
     getOptions: none,
     listGroups: async () => ({ groups: [], truncated: false }),

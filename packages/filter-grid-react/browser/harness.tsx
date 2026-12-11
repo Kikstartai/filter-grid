@@ -104,7 +104,7 @@ function ReadGrid({ display }: ReadGridProps) {
 // Writes to the source directly, as another person's save would, so the grid still shows the value it loaded.
 async function changeFirstTitle(source: MemoryFunctions): Promise<string> {
   const page = await source.getRows(
-    { ...defaultQuery(HARNESS_GRID_DEF), limit: 1, want: {} },
+    { ...defaultQuery(HARNESS_GRID_DEF), limit: 1 },
     new AbortController().signal,
   );
   const [row] = "rows" in page ? page.rows : [];

@@ -541,7 +541,7 @@ async function readTwoPages(
     client,
     TABLE,
     DEF,
-    { ...query, limit: PAGE_SIZE, want: {} },
+    { ...query, limit: PAGE_SIZE },
     signal,
   );
   if (isProblem(first)) {
@@ -554,14 +554,14 @@ async function readTwoPages(
     client,
     TABLE,
     DEF,
-    { ...query, cursor: first.nextCursor, limit: PAGE_SIZE, want: {} },
+    { ...query, cursor: first.nextCursor, limit: PAGE_SIZE },
     signal,
   );
   await dataApiRows(
     client,
     TABLE,
     DEF,
-    { ...query, limit: 0, want: { count: true } },
+    { ...query, limit: 0, includeCount: true },
     signal,
   );
   return { requests, cursor: first.nextCursor };
@@ -635,7 +635,7 @@ describe("every read the PostgREST source builds for a random query", () => {
             client,
             TABLE,
             DEF,
-            { ...query, limit: PAGE_SIZE, want: {} },
+            { ...query, limit: PAGE_SIZE },
             signal,
           ),
         );

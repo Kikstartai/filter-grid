@@ -31,7 +31,7 @@ export async function callGrid(
         execute,
         def.table,
         def,
-        { ...query, limit: Number(params.get("limit") ?? 50), want: {} },
+        { ...query, limit: Number(params.get("limit") ?? 50) },
         signal,
       ),
     "/count": async () =>
@@ -40,18 +40,12 @@ export async function callGrid(
           execute,
           def.table,
           def,
-          { ...query, limit: 0, want: { count: true } },
+          { ...query, limit: 0, includeCount: true },
           signal,
         )
       ).count,
     "/groups": () =>
-      sqlRows(
-        execute,
-        def.table,
-        def,
-        { ...query, limit: 0, want: {} },
-        signal,
-      ),
+      sqlRows(execute, def.table, def, { ...query, limit: 0 }, signal),
   };
   const run = calls[name];
   if (!run) {

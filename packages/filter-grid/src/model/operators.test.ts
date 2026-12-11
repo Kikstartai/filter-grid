@@ -693,8 +693,12 @@ describe("a scope", () => {
     const own = list("starred", "in", ["true"]);
     const user: QueryState = { ...BASE, filters: [own] };
     await source.listRows(user, 10, signal);
-    await source.getSummary(user, { count: true, totals: true }, signal);
-    await source.getLanes(user, ["open"], 0, { counts: true }, signal);
+    await source.getSummary(
+      user,
+      { includeCount: true, includeTotals: true },
+      signal,
+    );
+    await source.getLanes(user, ["open"], 0, { includeCounts: true }, signal);
     await source.listGroups(user, signal);
     expect(seen).toHaveLength(4);
     for (const query of seen) {

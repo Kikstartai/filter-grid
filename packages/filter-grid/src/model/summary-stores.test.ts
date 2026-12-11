@@ -47,7 +47,8 @@ describe("the summary stores on a server source", () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       limit: 50,
-      want: { count: true, totals: true },
+      includeCount: true,
+      includeTotals: true,
     });
     expect(count.getState().result).toBe(2);
     expect(total.getState().result).toEqual([
@@ -104,7 +105,10 @@ describe("the summary stores' requests", () => {
     total.subscribe(() => undefined);
     await settle();
     expect(asked).toHaveLength(1);
-    expect(asked[0].request.want).toEqual({ count: true, totals: true });
+    expect(asked[0].request).toMatchObject({
+      includeCount: true,
+      includeTotals: true,
+    });
     query.dispatch({
       type: "setFilter",
       filter: { field: "status", op: "in", values: ["open"] },
@@ -169,9 +173,15 @@ describe("the summary stores' requests", () => {
       filter: { field: "status", op: "in", values: ["open"] },
     });
     await settle();
-    expect(asked.map((request) => [request.limit, request.want])).toEqual([
-      [50, { count: true, totals: false }],
-      [0, { count: true, totals: false }],
+    expect(
+      asked.map((request) => [
+        request.limit,
+        request.includeCount,
+        request.includeTotals,
+      ]),
+    ).toEqual([
+      [50, true, false],
+      [0, true, false],
     ]);
     expect(count.getState().result).toBe(2);
   });
@@ -208,9 +218,15 @@ describe("the summary stores' carried part", () => {
     invalidate();
     release();
     await settle();
-    expect(asked.map((request) => [request.limit, request.want])).toEqual([
-      [50, { count: true, totals: false }],
-      [0, { count: true, totals: false }],
+    expect(
+      asked.map((request) => [
+        request.limit,
+        request.includeCount,
+        request.includeTotals,
+      ]),
+    ).toEqual([
+      [50, true, false],
+      [0, true, false],
     ]);
     expect(count.getState().result).toBe(2);
   });

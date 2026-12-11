@@ -156,7 +156,7 @@ export function Tasks({ rows }: { rows: GridRow[] }) {
 
 ### A server grid
 
-Give the provider your functions instead. `getRows` is required: it answers rows, or a group level when the request groups, with the count and totals its `want` asks for. `getLanes`, `getOptions`, `getRow`, `export` and the writes each light up their feature only when supplied. Here `getRows` calls a GET route with the query in the page URL's own format:
+Give the provider your functions instead. `getRows` is required: it answers rows, or a group level when the request groups, with the count and totals when it says `includeCount` or `includeTotals`. `getLanes`, `getOptions`, `getRow`, `export` and the writes each light up their feature only when supplied. Here `getRows` calls a GET route with the query in the page URL's own format:
 
 ```tsx
 "use client";

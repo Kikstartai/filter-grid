@@ -29,7 +29,11 @@ describe("a scope on a field the def does not offer as a filter", () => {
       filters: [{ field: "status", op: "in", values: ["paid"] }],
     });
     const page = await source.listRows(own, 20, SIGNAL);
-    const { count } = await source.getSummary(own, { count: true }, SIGNAL);
+    const { count } = await source.getSummary(
+      own,
+      { includeCount: true },
+      SIGNAL,
+    );
     expect(page.rows.map((row) => row.id)).toEqual([2, 10]);
     expect(count).toBe(2);
   });

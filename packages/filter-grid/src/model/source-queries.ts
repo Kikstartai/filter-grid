@@ -20,13 +20,13 @@ export function mapSourceQueries(
       ...capabilities,
       allows: (query) => capabilities.allows(check(query)),
     },
-    listRows: (query, limit, signal, want) =>
-      source.listRows(fetch(query), limit, signal, want),
-    getSummary: (query, want, signal) =>
-      source.getSummary(fetch(query), want, signal),
+    listRows: (query, limit, signal, includes) =>
+      source.listRows(fetch(query), limit, signal, includes),
+    getSummary: (query, includes, signal) =>
+      source.getSummary(fetch(query), includes, signal),
     listGroups: (query, signal) => source.listGroups(fetch(query), signal),
-    getLanes: (query, lanes, limit, want, signal) =>
-      source.getLanes(fetch(query), lanes, limit, want, signal),
+    getLanes: (query, lanes, limit, includes, signal) =>
+      source.getLanes(fetch(query), lanes, limit, includes, signal),
     export: (query, request, signal) =>
       source.export(fetch(query), request, signal),
     matchesRow: (query, row) => {

@@ -226,7 +226,6 @@ function listFromPostgres(query: QueryState): Promise<string[]> {
       await sqlRows(execute, TABLE, DEF, {
         ...toLiteral(paged),
         limit: 400,
-        want: {},
       }),
     );
     return {
@@ -260,7 +259,7 @@ async function expectSame(
     await sqlRows(execute, TABLE, DEF, {
       ...toLiteral(query),
       limit: 0,
-      want: { count: true },
+      includeCount: true,
     }),
   );
   expect({ name, count }).toEqual({
@@ -291,7 +290,6 @@ describe("the def and the rows", () => {
         ...BASE,
         sort: [{ field: "created_at", direction: "asc" }],
         limit: 50,
-        want: {},
       }),
     );
     expect(page.rows).toEqual(
@@ -460,9 +458,9 @@ describe("every operator answers as the memory source does", () => {
       sqlRows(execute, TABLE, DEF, {
         ...query,
         limit: 0,
-        want: { totals: true },
+        includeTotals: true,
       }).then(toTotals),
-      memory.getSummary(query, { totals: true }, signal).then(toTotals),
+      memory.getSummary(query, { includeTotals: true }, signal).then(toTotals),
     ]);
     expect(fromPostgres).toMatchObject([{ field: "size", available: true }]);
     expect(fromPostgres[0]).toMatchObject({
@@ -496,9 +494,7 @@ describe("the rest answers as the memory source does", () => {
       group: ["category", "starred"],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
-      sqlRows(execute, TABLE, DEF, { ...query, limit: 0, want: {} }).then(
-        toGroupLevel,
-      ),
+      sqlRows(execute, TABLE, DEF, { ...query, limit: 0 }).then(toGroupLevel),
       memory.listGroups(query, signal),
     ]);
     const shape = (groups: { value: string; count: number }[]) =>
@@ -510,7 +506,7 @@ describe("the rest answers as the memory source does", () => {
         group: ["starred"],
       };
       const [children, memoryChildren] = await Promise.all([
-        sqlRows(execute, TABLE, DEF, { ...within, limit: 0, want: {} }).then(
+        sqlRows(execute, TABLE, DEF, { ...within, limit: 0 }).then(
           toGroupLevel,
         ),
         memory.listGroups(within, signal),
@@ -525,7 +521,6 @@ describe("the rest answers as the memory source does", () => {
         ...query,
         group: ["category"],
         limit: 0,
-        want: {},
       }),
     );
     expect(flat.groups.reduce((sum, group) => sum + group.count, 0)).toBe(
@@ -534,7 +529,7 @@ describe("the rest answers as the memory source does", () => {
           ...query,
           group: [],
           limit: 0,
-          want: { count: true },
+          includeCount: true,
         }),
       ),
     );
@@ -607,7 +602,6 @@ describe("a composite order on the orders table", () => {
       await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...composite,
         limit: 200,
-        want: {},
       }),
     );
     const second = toRowsPage(
@@ -615,7 +609,6 @@ describe("a composite order on the orders table", () => {
         ...composite,
         cursor: first.nextCursor,
         limit: 200,
-        want: {},
       }),
     );
     expect(calls).toHaveLength(2);
@@ -645,7 +638,6 @@ describe("the text index on the orders table", () => {
       await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...query,
         limit: 50,
-        want: {},
       }),
     );
     expect(calls).toHaveLength(1);
@@ -660,7 +652,6 @@ describe("the text index on the orders table", () => {
         ...query,
         cursor: first.nextCursor,
         limit: 50,
-        want: {},
       }),
     );
     expect(second.rows[0].id).not.toBe(first.rows[49].id);
@@ -677,7 +668,6 @@ describe("the text index on the orders table", () => {
         await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 20,
-          want: {},
         }),
       );
       expect(page.rows.length).toBeGreaterThan(0);
@@ -697,7 +687,6 @@ describe("the text index on the orders table", () => {
       await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...base,
         limit: 3,
-        want: {},
       }),
     );
     const edge = String(first.rows[1].created_at);
@@ -714,7 +703,6 @@ describe("the text index on the orders table", () => {
           },
         ],
         limit: 3,
-        want: {},
       }),
     );
     const closed = toRowsPage(
@@ -722,7 +710,6 @@ describe("the text index on the orders table", () => {
         ...base,
         filters: [one("created_at", "lte", edge)],
         limit: 3,
-        want: {},
       }),
     );
     expect(String(closed.rows[0].created_at)).toBe(edge);

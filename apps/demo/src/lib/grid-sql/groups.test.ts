@@ -67,7 +67,6 @@ describe("live group headers", () => {
     const result = await sqlRows(execute, TABLE, TEST_DEF, {
       ...query,
       limit: 0,
-      want: {},
     });
     expect(sent).toHaveLength(1);
     expect(result).toEqual({
@@ -101,7 +100,6 @@ describe("live group headers", () => {
         ...BASE,
         group: ["name"],
         limit: 0,
-        want: {},
       }),
     );
     expect(result.groups).toHaveLength(GROUP_LIMIT);
@@ -118,7 +116,6 @@ describe("live group headers", () => {
         ...BASE,
         group: ["note"],
         limit: 0,
-        want: {},
       }),
     );
     expect(result.groups.map((group) => group.value)).toEqual([
@@ -137,7 +134,7 @@ describe("the source's groups", () => {
       execute,
       TABLE,
       TEST_DEF,
-      { ...BASE, group: ["status"], limit: 0, want: {} },
+      { ...BASE, group: ["status"], limit: 0 },
       signal,
     );
     expect(result).toMatchObject({
@@ -148,7 +145,7 @@ describe("the source's groups", () => {
       execute,
       TABLE,
       TEST_DEF,
-      { ...BASE, limit: 10, want: {} },
+      { ...BASE, limit: 10 },
       signal,
     );
     expect("groups" in rows).toBe(false);

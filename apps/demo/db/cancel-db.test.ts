@@ -147,7 +147,7 @@ function readSleepy(execute: SqlExecutor, signal: AbortSignal) {
     execute,
     SLEEPY_DEF.table,
     SLEEPY_DEF,
-    { ...defaultQuery(SLEEPY_DEF), limit: 10, want: {} },
+    { ...defaultQuery(SLEEPY_DEF), limit: 10 },
     signal,
   );
 }

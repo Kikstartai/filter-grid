@@ -145,7 +145,7 @@ describe("board moves in SQL", () => {
         ...defaultQuery(DEF),
         lanes: [],
         limit: 0,
-        want: { transitions: true },
+        includeTransitions: true,
       },
       new AbortController().signal,
     );

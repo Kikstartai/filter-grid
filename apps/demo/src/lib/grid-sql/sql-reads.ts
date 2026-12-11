@@ -15,7 +15,7 @@ import {
   type QueryState,
   type RowsAnswer,
   type RowsRequest,
-  type RowsWant,
+  type SummaryIncludes,
   type Summary,
   type TotalResult,
   buildGroupsQuery,
@@ -157,12 +157,12 @@ async function readSummary(
   execute: SqlExecutor,
   def: SqlGridDef,
   query: QueryState,
-  want: RowsWant,
+  { includeCount, includeTotals }: SummaryIncludes,
   signal?: AbortSignal,
 ): Promise<Summary> {
   const [count, totals] = await Promise.all([
-    want.count ? readCount(execute, def, query, signal) : undefined,
-    want.totals ? readTotals(execute, def, query, signal) : undefined,
+    includeCount ? readCount(execute, def, query, signal) : undefined,
+    includeTotals ? readTotals(execute, def, query, signal) : undefined,
   ]);
   return {
     ...(count === undefined ? {} : { count }),
@@ -200,7 +200,7 @@ export async function sqlRows(
   execute: SqlExecutor,
   table: string,
   given: BaseGridDef,
-  { limit, want, ...query }: RowsRequest,
+  { limit, includeCount, includeTotals, ...query }: RowsRequest,
   signal?: AbortSignal,
 ): Promise<RowsAnswer> {
   const def = toSqlDef(table, given);
@@ -208,7 +208,7 @@ export async function sqlRows(
     query.group.length > 0
       ? readGroups(execute, def, query, signal)
       : readPage(execute, def, query, limit, signal),
-    readSummary(execute, def, query, want, signal),
+    readSummary(execute, def, query, { includeCount, includeTotals }, signal),
   ]);
   return { ...answer, ...summary };
 }
@@ -283,14 +283,20 @@ export async function sqlLanes(
   table: string,
   given: BaseGridDef,
   lanes: SqlLanes,
-  { lanes: asked, limit, want, ...query }: LanesRequest,
+  {
+    lanes: asked,
+    limit,
+    includeCounts,
+    includeTransitions,
+    ...query
+  }: LanesRequest,
   signal?: AbortSignal,
 ): Promise<LanesAnswer> {
   const def = toSqlDef(table, given);
   const [pages, counts, transitions] = await Promise.all([
     limit === 0 ? [] : readLaneRows(execute, def, query, asked, limit, signal),
-    want.counts ? readLaneCounts(execute, def, query, asked, signal) : null,
-    want.transitions && lanes.transitions
+    includeCounts ? readLaneCounts(execute, def, query, asked, signal) : null,
+    includeTransitions && lanes.transitions
       ? readTransitions(execute, lanes.transitions, signal)
       : null,
   ]);

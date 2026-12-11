@@ -101,7 +101,7 @@ describe("the count", () => {
       await sqlRows(execute, sqlDef.table, sqlDef, {
         ...query,
         limit: 0,
-        want: { count: true },
+        includeCount: true,
       }),
     );
     const { token } = await signAnonymousToken();
@@ -131,7 +131,11 @@ describe("the count", () => {
             request,
             signal,
           ),
-      }).getSummary(query, { count: true }, new AbortController().signal),
+      }).getSummary(
+        query,
+        { includeCount: true },
+        new AbortController().signal,
+      ),
     );
     expect(viaSql).toBe(exact);
     expect(viaApi).toBe(exact);
@@ -249,7 +253,7 @@ describe("the board's lane rows", () => {
       OPEN.table,
       OPEN,
       {},
-      { ...queries[0], lanes, limit: 51, want: {} },
+      { ...queries[0], lanes, limit: 51 },
     );
     const [sql] = calls;
     const { rows } = await client.query<{ "QUERY PLAN": string }>(
@@ -272,7 +276,7 @@ describe("the plain migrations", () => {
           ...BASE,
           search,
           limit: 0,
-          want: { count: true },
+          includeCount: true,
         }),
       );
       counted.push(calls[0]);
@@ -305,7 +309,6 @@ describe("the plain migrations", () => {
       await sqlRows(execute, OPEN.table, OPEN, {
         ...query,
         limit: 50,
-        want: {},
       }),
     );
     expect(viaSql.rows.map((row) => row.id)).toContain(order.id);
@@ -361,7 +364,6 @@ describe("reads the demo route answers", () => {
             await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
               ...query,
               limit: 150,
-              want: {},
             }),
           );
           const paged: string[] = [];
@@ -372,7 +374,7 @@ describe("reads the demo route answers", () => {
                 execute,
                 ORDERS_SERVER_DEF.table,
                 ORDERS_SERVER_DEF,
-                { ...query, cursor, limit: 50, want: {} },
+                { ...query, cursor, limit: 50 },
               ),
             );
             paged.push(...result.rows.map((row) => String(row.id)));
@@ -400,7 +402,6 @@ describe("reads the demo route answers", () => {
         await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 50,
-          want: {},
         }),
       );
       const stamps = page.rows.map((row) => String(row.created_at));
@@ -410,7 +411,7 @@ describe("reads the demo route answers", () => {
         await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 0,
-          want: { count: true },
+          includeCount: true,
         }),
       );
       expect(count).toBe(await countSql("status_code = 'paid'"));
@@ -433,7 +434,6 @@ describe("reads the demo route answers", () => {
         await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 20,
-          want: {},
         }),
       );
       expect(page.rows.length).toBeGreaterThan(0);
@@ -498,7 +498,7 @@ describe("summaries run live", () => {
         await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 0,
-          want: { count: true },
+          includeCount: true,
         }),
       );
       expect(count).toBe(
@@ -508,7 +508,6 @@ describe("summaries run live", () => {
         await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 30,
-          want: {},
         }),
       );
       expect(
@@ -524,7 +523,7 @@ describe("summaries run live", () => {
         await sqlRows(execute, OPEN.table, OPEN, {
           ...searched,
           limit: 0,
-          want: { count: true },
+          includeCount: true,
         }),
       );
       expect(exact).toBe(
@@ -547,7 +546,7 @@ describe("summaries run live", () => {
         await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 0,
-          want: { totals: true },
+          includeTotals: true,
         }),
       );
       const { rows } = await client.query<{
@@ -587,7 +586,6 @@ describe("summaries run live", () => {
         await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 0,
-          want: {},
         }),
       );
       const live = await client.query<{
@@ -604,7 +602,6 @@ describe("summaries run live", () => {
             ...getGroupQuery(OPEN, query, [group.value]),
             group: ["channel"],
             limit: 0,
-            want: {},
           }),
         );
         pairs.push(
@@ -627,7 +624,6 @@ describe("summaries run live", () => {
           filters: [anyOf("status_code", "failed")],
           group: ["assignee"],
           limit: 0,
-          want: {},
         }),
       );
       expect(byAssignee.groups.map((group) => group.value)).toContain(
@@ -659,13 +655,12 @@ describe("summaries run live", () => {
             dataApi,
             "orders_grid",
             ORDERS_GRID_DEF,
-            { ...query, limit: 0, want: {} },
+            { ...query, limit: 0 },
             new AbortController().signal,
           ).then(toGroupLevel),
           sqlRows(execute, OPEN.table, OPEN, {
             ...query,
             limit: 0,
-            want: {},
           }).then(toGroupLevel),
         ]);
         expect([query.group, fromApi]).toEqual([query.group, fromSql]);

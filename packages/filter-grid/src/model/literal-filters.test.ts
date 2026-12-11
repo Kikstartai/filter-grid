@@ -146,7 +146,7 @@ describe("date periods", () => {
     expect(page.rows.map((row) => row.id)).toEqual(["new"]);
     const month = await source.getSummary(
       { ...query, filters: [inPeriod("created_at", "this-month")] },
-      { count: true },
+      { includeCount: true },
       signal,
     );
     expect(month.count).toBe(2);

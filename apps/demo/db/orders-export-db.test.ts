@@ -93,7 +93,7 @@ describe("GET /api/orders/export", () => {
       execute,
       ORDERS_SERVER_DEF.table,
       ORDERS_SERVER_DEF,
-      { ...wider, limit: 1000, want: {} },
+      { ...wider, limit: 1000 },
       signal,
     );
     const rows = "rows" in held ? held.rows : [];

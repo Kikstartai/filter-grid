@@ -305,7 +305,11 @@ async function readAnswer(
     );
     pages.push(next.rows);
   }
-  const summary = await source.getSummary(query, { count: true }, signal);
+  const summary = await source.getSummary(
+    query,
+    { includeCount: true },
+    signal,
+  );
   return { pages, count: summary.count };
 }
 

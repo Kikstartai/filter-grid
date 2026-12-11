@@ -67,21 +67,22 @@ export interface OptionSearch {
   values?: string[];
 }
 
-export interface RowsWant {
-  count?: boolean;
-  totals?: boolean;
-}
-
 export interface Summary {
   count?: number;
   totals?: TotalResult[];
 }
 
-// A request whose group is not empty asks for that group level; a limit of 0 asks for no rows, only what want names.
+// A request whose group is not empty asks for that group level; a limit of 0 asks for no rows, only the summaries it includes.
 export interface RowsRequest extends QueryState {
   limit: number;
-  want: RowsWant;
+  includeCount?: boolean;
+  includeTotals?: boolean;
 }
+
+export type SummaryIncludes = Pick<
+  RowsRequest,
+  "includeCount" | "includeTotals"
+>;
 
 export interface RowsPage extends PageResult, Summary {}
 
@@ -89,17 +90,18 @@ export interface GroupLevel extends GroupsResult, Summary {}
 
 export type RowsAnswer = RowsPage | GroupLevel;
 
-export interface LanesWant {
-  counts?: boolean;
-  transitions?: boolean;
-}
-
 // The query holds no lane's filter: one request answers every lane asked for, and a limit of 0 asks for no rows.
 export interface LanesRequest extends QueryState {
   lanes: string[];
   limit: number;
-  want: LanesWant;
+  includeCounts?: boolean;
+  includeTransitions?: boolean;
 }
+
+export type LaneIncludes = Pick<
+  LanesRequest,
+  "includeCounts" | "includeTransitions"
+>;
 
 export interface LaneAnswer extends PageResult {
   lane: string;
@@ -169,11 +171,11 @@ export interface DataSource {
     query: QueryState,
     limit: number,
     signal: AbortSignal,
-    want?: RowsWant,
+    includes?: SummaryIncludes,
   ) => Promise<RowsPage>;
   getSummary: (
     query: QueryState,
-    want: RowsWant,
+    includes: SummaryIncludes,
     signal: AbortSignal,
   ) => Promise<Summary>;
   listGroups: (query: QueryState, signal: AbortSignal) => Promise<GroupsResult>;
@@ -181,7 +183,7 @@ export interface DataSource {
     query: QueryState,
     lanes: string[],
     limit: number,
-    want: LanesWant,
+    includes: LaneIncludes,
     signal: AbortSignal,
   ) => Promise<LanesAnswer>;
   getRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
@@ -287,28 +289,26 @@ export function createGridSource(
     {
       capabilities: listGridCapabilities(def, holdsAllRows),
       features,
-      listRows: async (query, limit, signal, want = {}) =>
+      listRows: async (query, limit, signal, includes = {}) =>
         toRowsPage(
           def,
-          await rows({ ...query, group: [], limit, want }, signal),
+          await rows({ ...query, group: [], limit, ...includes }, signal),
         ),
-      getSummary: async (query, want, signal) =>
+      getSummary: async (query, includes, signal) =>
         toSummary(
           await rows(
-            { ...query, group: [], cursor: null, limit: 0, want },
+            { ...query, group: [], cursor: null, limit: 0, ...includes },
             signal,
           ),
         ),
       listGroups: async (query, signal) =>
-        toGroupLevel(
-          await rows({ ...query, limit: GROUP_LIMIT, want: {} }, signal),
-        ),
-      getLanes: async (query, lanes, limit, want, signal) => {
+        toGroupLevel(await rows({ ...query, limit: GROUP_LIMIT }, signal)),
+      getLanes: async (query, lanes, limit, includes, signal) => {
         if (!getLanes) {
           return missing("getLanes");
         }
         const answered = await answer(
-          getLanes({ ...query, lanes, limit, want }, signal),
+          getLanes({ ...query, lanes, limit, ...includes }, signal),
         );
         return {
           ...answered,

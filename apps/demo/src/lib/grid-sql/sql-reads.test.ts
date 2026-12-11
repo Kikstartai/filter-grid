@@ -21,7 +21,7 @@ describe("the functions", () => {
       execute,
       TABLE,
       TEST_DEF,
-      { ...query(TEST_DEF), limit: 100_000, want: {} },
+      { ...query(TEST_DEF), limit: 100_000 },
       signal,
     );
     expect(sent[0].text).toEndWith("LIMIT 1001");
@@ -40,7 +40,7 @@ describe("the functions", () => {
         ...query(TEST_DEF, "f.status.in=done&f.region.in=north"),
         lanes: ["open", "done"],
         limit: 0,
-        want: { counts: true },
+        includeCounts: true,
       },
       signal,
     );
@@ -69,7 +69,6 @@ describe("the functions", () => {
         ...query(TEST_DEF, "f.status.in=done&f.region.in=north"),
         lanes: ["open", "done"],
         limit: 1,
-        want: {},
       },
       signal,
     );
@@ -100,7 +99,6 @@ describe("refusals", () => {
         { field: "created_at", op: "in_period" as const, period: "today" },
       ],
       limit: 10,
-      want: {},
     };
     await expect(
       sqlRows(execute, TABLE, TEST_DEF, plain, signal),
@@ -195,13 +193,7 @@ describe("a calculated field", () => {
 
   test("is never selected, with or without Match any", async () => {
     const { execute, sent } = recordingExecutor([]);
-    await sqlRows(
-      execute,
-      TABLE,
-      def,
-      { ...query(def), limit: 10, want: {} },
-      signal,
-    );
+    await sqlRows(execute, TABLE, def, { ...query(def), limit: 10 }, signal);
     await sqlRows(
       execute,
       TABLE,
@@ -209,7 +201,6 @@ describe("a calculated field", () => {
       {
         ...query(def, "match=any&f.status.in=open&f.region.in=north"),
         limit: 10,
-        want: {},
       },
       signal,
     );

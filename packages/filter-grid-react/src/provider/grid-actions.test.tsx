@@ -300,7 +300,7 @@ describe("outside row changes", () => {
         if (request.limit > 0) {
           pages += 1;
         }
-        if (request.want.count) {
+        if (request.includeCount) {
           counts += 1;
         }
         return memory.getRows(request, signal);

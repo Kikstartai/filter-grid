@@ -53,7 +53,6 @@ describe("a grid keyed on customer_no", () => {
     const page = await sqlRows(execute, CUSTOMERS_DEF.table, CUSTOMERS_DEF, {
       ...BASE,
       limit: 2,
-      want: {},
     });
     if (!("rows" in page)) {
       throw new Error("expected a page of rows");

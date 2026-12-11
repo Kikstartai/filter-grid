@@ -32,11 +32,11 @@ function createSource(calls: Calls): DataSource {
     listRows: async () => {
       throw new Error("a lane read its first page alone");
     },
-    getLanes: async (_query, lanes, limit, want) => {
+    getLanes: async (_query, lanes, limit, includes) => {
       if (limit > 0) {
         calls.laneRows?.push(lanes);
       }
-      if (want.transitions) {
+      if (includes.includeTransitions) {
         calls.transitions += 1;
       }
       return {
@@ -45,7 +45,7 @@ function createSource(calls: Calls): DataSource {
           rows: limit > 0 ? ROWS.filter((row) => row.status === lane) : [],
           nextCursor: null,
         })),
-        ...(want.transitions
+        ...(includes.includeTransitions
           ? { transitions: [["open", "done"]] as [string, string][] }
           : {}),
       };
@@ -300,15 +300,15 @@ describe("lane counts", () => {
   const countSource = (calls: CountCalls) => {
     const plain = createSource({ transitions: 0, moves: [] });
     return createTestSource(CAPABILITIES, {
-      getLanes: async (query, lanes, limit, want, signal) => {
+      getLanes: async (query, lanes, limit, includes, signal) => {
         const answered = await plain.getLanes(
           query,
           lanes,
           limit,
-          want,
+          includes,
           signal,
         );
-        if (!want.counts) {
+        if (!includes.includeCounts) {
           return answered;
         }
         calls.lanes.push(lanes);
@@ -365,12 +365,12 @@ describe("lane counts", () => {
   const recountSource = (pending: PendingCount[]) => {
     const plain = createSource({ transitions: 0, moves: [] });
     return createTestSource(CAPABILITIES, {
-      getLanes: async (query, lanes, limit, want, signal) => {
+      getLanes: async (query, lanes, limit, includes, signal) => {
         const answered = await plain.getLanes(
           query,
           lanes,
           limit,
-          want,
+          includes,
           signal,
         );
         const count = await new Promise<number>((resolve) => {
@@ -453,14 +453,14 @@ describe("lane counts", () => {
     const gates: (() => void)[] = [];
     let counted = 0;
     const source = createTestSource(CAPABILITIES, {
-      getLanes: async (query, lanes, limit, want, signal) => {
-        const count = want.counts ? (counted += 1) : undefined;
+      getLanes: async (query, lanes, limit, includes, signal) => {
+        const count = includes.includeCounts ? (counted += 1) : undefined;
         await new Promise<void>((resolve) => gates.push(resolve));
         const answered = await plain.getLanes(
           query,
           lanes,
           limit,
-          want,
+          includes,
           signal,
         );
         return {

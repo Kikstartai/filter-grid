@@ -1,6 +1,6 @@
 import type {
   DataSource,
-  RowsWant,
+  SummaryIncludes,
   Summary,
   TotalResult,
 } from "./data-source.ts";
@@ -29,7 +29,7 @@ export interface SummaryStores {
 
 interface SummaryRead {
   query: QueryState;
-  want: RowsWant;
+  includes: SummaryIncludes;
   epoch: number;
   answer: Promise<Summary>;
   controller: AbortController | null;
@@ -42,10 +42,19 @@ function isWaiting<R>(resource: QueryResource<R>, query: QueryState): boolean {
   return state.status === "loading" && sameFilters(state.query, query);
 }
 
-function resolveCarried(want: RowsWant, summary: Summary): RowsWant {
+const INCLUDE_FLAG = {
+  count: "includeCount",
+  totals: "includeTotals",
+} as const;
+
+function resolveCarried(
+  includes: SummaryIncludes,
+  summary: Summary,
+): SummaryIncludes {
   return {
-    count: want.count === true && summary.count !== undefined,
-    totals: want.totals === true && summary.totals !== undefined,
+    includeCount: includes.includeCount === true && summary.count !== undefined,
+    includeTotals:
+      includes.includeTotals === true && summary.totals !== undefined,
   };
 }
 
@@ -58,22 +67,22 @@ export function createSummaryStores(
   let epoch = 0;
   let last: SummaryRead | null = null;
   const stores: Partial<Pick<SummaryStores, "count" | "total">> = {};
-  const waiting = (query: QueryState): RowsWant => ({
-    count: stores.count ? isWaiting(stores.count, query) : false,
-    totals: stores.total ? isWaiting(stores.total, query) : false,
+  const waiting = (query: QueryState): SummaryIncludes => ({
+    includeCount: stores.count ? isWaiting(stores.count, query) : false,
+    includeTotals: stores.total ? isWaiting(stores.total, query) : false,
   });
   const forget = (read: SummaryRead) => {
     if (last === read) {
       last = null;
     }
   };
-  const ask = (query: QueryState, want: RowsWant): SummaryRead => {
+  const ask = (query: QueryState, includes: SummaryIncludes): SummaryRead => {
     const controller = new AbortController();
     return {
       query,
-      want,
+      includes,
       epoch,
-      answer: source.getSummary(query, want, controller.signal),
+      answer: source.getSummary(query, includes, controller.signal),
       controller,
       readers: 0,
       settled: false,
@@ -107,9 +116,9 @@ export function createSummaryStores(
       last !== null &&
       last.epoch === epoch &&
       sameFilters(last.query, query) &&
-      last.want[part] === true;
+      last.includes[INCLUDE_FLAG[part]] === true;
     if (!held) {
-      last = ask(query, { ...waiting(query), [part]: true });
+      last = ask(query, { ...waiting(query), [INCLUDE_FLAG[part]]: true });
     }
     const current = last as SummaryRead;
     join(current, signal);
@@ -123,15 +132,18 @@ export function createSummaryStores(
     }
   };
   rows?.carrySummaries({
-    want: (query) => ({ want: waiting(query), epoch }),
+    ask: (query) => ({ includes: waiting(query), epoch }),
     take: (query, asked, answer) => {
-      const carried = resolveCarried(asked.want, answer);
-      if (asked.epoch !== epoch || (!carried.count && !carried.totals)) {
+      const carried = resolveCarried(asked.includes, answer);
+      if (
+        asked.epoch !== epoch ||
+        (!carried.includeCount && !carried.includeTotals)
+      ) {
         return;
       }
       last = {
         query,
-        want: carried,
+        includes: carried,
         epoch,
         answer: Promise.resolve(answer),
         controller: null,

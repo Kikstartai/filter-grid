@@ -4,8 +4,8 @@ import { CSV_TYPE, encodeCsv, listExportFields } from "./csv.ts";
 import type {
   GridFunctions,
   GroupsResult,
-  RowsWant,
   Summary,
+  SummaryIncludes,
 } from "./data-source.ts";
 import { saveTextFile } from "./download.ts";
 import {
@@ -298,12 +298,15 @@ function createRowsFunctions(
     const page = found.slice(start, start + read.limit + 1);
     return toPageResult(def, query, read, page);
   };
-  const readSummary = (query: QueryState, want: RowsWant): Summary => {
+  const readSummary = (
+    query: QueryState,
+    { includeCount, includeTotals }: SummaryIncludes,
+  ): Summary => {
     const totalled = buildTotalsQuery(def, query);
     const found = matching(query, totalled.where);
     return {
-      ...(want.count ? { count: found.length } : {}),
-      ...(want.totals
+      ...(includeCount ? { count: found.length } : {}),
+      ...(includeTotals
         ? {
             totals: toTotalResults(
               totalled,
@@ -337,8 +340,8 @@ function createRowsFunctions(
     return toLanePages(def, query, read, byLane);
   };
   return {
-    getRows: async ({ limit, want, ...query }) => {
-      const summary = readSummary(query, want);
+    getRows: async ({ limit, includeCount, includeTotals, ...query }) => {
+      const summary = readSummary(query, { includeCount, includeTotals });
       if (query.group.length > 0) {
         const grouped = buildGroupsQuery(def, query);
         return {
@@ -350,12 +353,18 @@ function createRowsFunctions(
         limit === 0 ? { rows: [], nextCursor: null } : readPage(query, limit);
       return { ...page, ...summary };
     },
-    getLanes: async ({ lanes, limit, want, ...query }) =>
+    getLanes: async ({
+      lanes,
+      limit,
+      includeCounts,
+      includeTransitions,
+      ...query
+    }) =>
       toLanesAnswer(
         lanes,
         limit === 0 ? [] : readLaneRows(query, lanes, limit),
-        want.counts ? readLaneCounts(query, lanes) : null,
-        want.transitions ? transitions : null,
+        includeCounts ? readLaneCounts(query, lanes) : null,
+        includeTransitions ? transitions : null,
       ),
     getRow: async (key) => keep(buildRowQuery(def, key).where)[0] ?? null,
     getOptions: async (key, search) => {

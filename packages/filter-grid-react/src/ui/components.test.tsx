@@ -960,9 +960,9 @@ describe("a refusal after rows were shown", () => {
     const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
     const source: DataSource = {
       ...memory,
-      listRows: async (query, limit, signal, want) => {
+      listRows: async (query, limit, signal, includes) => {
         pages += 1;
-        return memory.listRows(query, limit, signal, want);
+        return memory.listRows(query, limit, signal, includes);
       },
       getLanes: async () => {
         throw new SourceError("no_note");

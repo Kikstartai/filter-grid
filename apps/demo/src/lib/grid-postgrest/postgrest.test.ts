@@ -193,7 +193,7 @@ describe("the source", () => {
       {
         ...toConformanceQuery(def, {}),
         limit: 0,
-        want: { totals: true },
+        includeTotals: true,
       },
       signal,
     );
@@ -224,7 +224,7 @@ describe("the source", () => {
       client,
       TABLE,
       def,
-      { ...query({ group: ["name"] }), limit: 0, want: {} },
+      { ...query({ group: ["name"] }), limit: 0 },
       signal,
     );
     expect(calls).toHaveLength(2);
@@ -263,7 +263,7 @@ describe("the source", () => {
       client,
       TABLE,
       DEF,
-      { ...query({ group: ["tag", "status"] }), limit: 0, want: {} },
+      { ...query({ group: ["tag", "status"] }), limit: 0 },
       signal,
     );
     expect(calls).toHaveLength(2);
@@ -316,7 +316,6 @@ describe("the source", () => {
         }),
         lanes: ["open", "paid", "shipped"],
         limit: 1,
-        want: {},
       },
       signal,
     );
@@ -353,7 +352,7 @@ describe("the source", () => {
         timeout.client,
         TABLE,
         DEF,
-        { ...query({}), limit: 3, want: {} },
+        { ...query({}), limit: 3 },
         signal,
       ),
     ).rejects.toMatchObject({ code: "query_timeout", params: {} });
@@ -370,7 +369,7 @@ describe("the source", () => {
         raised.client,
         TABLE,
         DEF,
-        { ...query({}), limit: 3, want: {} },
+        { ...query({}), limit: 3 },
         signal,
       ),
     ).rejects.toMatchObject({
@@ -618,13 +617,7 @@ describe("a calculated field", () => {
         },
       ],
     };
-    await dataApiRows(
-      client,
-      TABLE,
-      def,
-      { ...query({}), limit: 10, want: {} },
-      signal,
-    );
+    await dataApiRows(client, TABLE, def, { ...query({}), limit: 10 }, signal);
     expect(calls[0].select).toBeDefined();
     expect(calls[0].select?.split(",")).toContain("amount");
     expect(calls[0].select).not.toContain("doubled");

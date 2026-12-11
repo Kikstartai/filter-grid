@@ -44,7 +44,7 @@ async function exportOrdersCsv(
     execute,
     ORDERS_SERVER_DEF.table,
     ORDERS_GRID_DEF,
-    { ...query, group: [], cursor: null, limit: ORDERS_EXPORT_LIMIT, want: {} },
+    { ...query, group: [], cursor: null, limit: ORDERS_EXPORT_LIMIT },
     signal,
   );
   if (!("rows" in page)) {

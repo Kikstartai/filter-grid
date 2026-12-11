@@ -335,7 +335,7 @@ describe("the actions", () => {
       ...memory,
       getRows: (request, signal) => {
         if (request.limit === 0) {
-          const { count, totals } = request.want;
+          const { includeCount: count, includeTotals: totals } = request;
           calls.push(
             `summary count:${count === true} totals:${totals === true}`,
           );

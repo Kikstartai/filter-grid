@@ -231,21 +231,21 @@ export function createBoardStore(
     if (!firstStore) {
       return;
     }
-    const wanted = lanes.filter(
+    const asking = lanes.filter(
       (lane) => asked.includes(lane) || !rowStores.has(lane),
     );
     const askTransitions =
       transitions === null && resolveTransitions(source) === null;
     const controller = begin();
     const counting = counts ? beginRecount() : null;
-    reading = wanted;
+    reading = asking;
     readingCounts = counts;
     try {
       const answered = await source.getLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
-        wanted,
+        asking,
         LANE_PAGE_SIZE,
-        { counts, transitions: askTransitions },
+        { includeCounts: counts, includeTransitions: askTransitions },
         controller.signal,
       );
       if (controller.signal.aborted) {
@@ -253,7 +253,7 @@ export function createBoardStore(
       }
       for (const page of answered.lanes) {
         const laneStore = laneStores.get(page.lane);
-        if (laneStore && wanted.includes(page.lane)) {
+        if (laneStore && asking.includes(page.lane)) {
           const rowStore = createRowStore(
             laneStore,
             source,
@@ -299,7 +299,7 @@ export function createBoardStore(
         withoutLaneFilter(def, firstStore.getQuery()),
         lanes,
         0,
-        { counts: true },
+        { includeCounts: true },
         controller.signal,
       );
       if (controller.signal.aborted || !started) {

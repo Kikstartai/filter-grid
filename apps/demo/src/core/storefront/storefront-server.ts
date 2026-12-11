@@ -28,7 +28,6 @@ function toRowsRequest(query: QueryState): RowsRequest {
   return {
     ...query,
     limit: STOREFRONT_PAGE_SIZE,
-    want: {},
   };
 }
 

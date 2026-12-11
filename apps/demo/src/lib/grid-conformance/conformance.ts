@@ -1398,7 +1398,7 @@ async function runRead(
       query,
       item.laneCounts.map((count) => count.lane),
       0,
-      { counts: true },
+      { includeCounts: true },
       signal,
     );
     return {
@@ -1421,7 +1421,11 @@ async function runRead(
   }
   const [ids, summary] = await Promise.all([
     listAllIds(source, query, signal),
-    source.getSummary(query, { count: true, totals: true }, signal),
+    source.getSummary(
+      query,
+      { includeCount: true, includeTotals: true },
+      signal,
+    ),
   ]);
   const count = summary.count ?? 0;
   const totals = summary.totals ?? [];

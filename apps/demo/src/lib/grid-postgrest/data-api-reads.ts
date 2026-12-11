@@ -19,7 +19,7 @@ import {
   type QueryState,
   type RowsAnswer,
   type RowsRequest,
-  type RowsWant,
+  type SummaryIncludes,
   type Summary,
   type TotalResult,
   buildCountQuery,
@@ -165,12 +165,12 @@ async function readSummary(
   table: string,
   def: BaseGridDef,
   query: QueryState,
-  want: RowsWant,
+  { includeCount, includeTotals }: SummaryIncludes,
   signal: AbortSignal,
 ): Promise<Summary> {
   const [count, totals] = await Promise.all([
-    want.count ? readCount(dataApi, table, def, query, signal) : undefined,
-    want.totals ? readTotals(dataApi, table, def, query, signal) : undefined,
+    includeCount ? readCount(dataApi, table, def, query, signal) : undefined,
+    includeTotals ? readTotals(dataApi, table, def, query, signal) : undefined,
   ]);
   return {
     ...(count === undefined ? {} : { count }),
@@ -225,14 +225,21 @@ export async function dataApiRows(
   dataApi: PostgrestClient,
   table: string,
   def: BaseGridDef,
-  { limit, want, ...query }: RowsRequest,
+  { limit, includeCount, includeTotals, ...query }: RowsRequest,
   signal: AbortSignal,
 ): Promise<RowsAnswer> {
   const [answer, summary] = await Promise.all([
     query.group.length > 0
       ? readGroups(dataApi, table, def, query, signal)
       : readPage(dataApi, table, def, query, limit, signal),
-    readSummary(dataApi, table, def, query, want, signal),
+    readSummary(
+      dataApi,
+      table,
+      def,
+      query,
+      { includeCount, includeTotals },
+      signal,
+    ),
   ]);
   return { ...answer, ...summary };
 }
@@ -331,17 +338,23 @@ export async function dataApiLanes(
   table: string,
   def: BaseGridDef,
   lanes: DataApiLanes,
-  { lanes: asked, limit, want, ...query }: LanesRequest,
+  {
+    lanes: asked,
+    limit,
+    includeCounts,
+    includeTransitions,
+    ...query
+  }: LanesRequest,
   signal: AbortSignal,
 ): Promise<LanesAnswer> {
   const [pages, counts, transitions] = await Promise.all([
     limit === 0
       ? []
       : readLaneRows(dataApi, table, def, lanes, query, asked, limit, signal),
-    want.counts
+    includeCounts
       ? readLaneCounts(dataApi, table, def, query, asked, signal)
       : null,
-    want.transitions && lanes.transitions
+    includeTransitions && lanes.transitions
       ? readTransitions(dataApi, lanes.transitions, signal)
       : null,
   ]);

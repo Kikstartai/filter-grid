@@ -40,7 +40,7 @@ export async function changeFirstTitle(
   source: MemoryFunctions,
 ): Promise<string> {
   const page = await source.getRows(
-    { ...defaultQuery(EDITING_GRID_DEF), limit: 1, want: {} },
+    { ...defaultQuery(EDITING_GRID_DEF), limit: 1 },
     new AbortController().signal,
   );
   const [row] = "rows" in page ? page.rows : [];
@@ -64,7 +64,6 @@ async function readNextNumber(source: MemoryFunctions): Promise<number> {
       ...defaultQuery(EDITING_GRID_DEF),
       sort: [{ field: "number", direction: "desc" }],
       limit: 1,
-      want: {},
     },
     new AbortController().signal,
   );

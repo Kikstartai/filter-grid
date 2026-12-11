@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import type { RowsRequest } from "./data-source.ts";
 import { SourceError } from "./problems.ts";
 import { defaultQuery } from "./query-actions.ts";
 import {
@@ -27,7 +28,7 @@ describe("a getRows request in a URL", () => {
   });
 
   test("a literal period's open upper bound reads back open", () => {
-    const request = {
+    const request: RowsRequest = {
       ...defaultQuery(TEST_DEF),
       filters: [
         {

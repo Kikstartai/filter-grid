@@ -5,12 +5,17 @@ import {
   SourceError,
   type Filter,
   type QueryState,
+  encodeCursor,
 } from "@kikstart/filter-grid";
 
 import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture";
-import { buildGroupSql, type SqlQuery } from "./sql";
-import { encodeCursor } from "./sql-cursor";
-import { buildPageSql, buildSummarySql, sqlRows } from "./sql-reads";
+import { sqlRows } from "./sql-reads";
+import {
+  buildCountSql,
+  buildGroupSql,
+  buildPageSql,
+  type SqlQuery,
+} from "./sql";
 import type { SqlGridDef } from "./sql-def";
 
 const BASE: QueryState = {
@@ -178,7 +183,12 @@ describe("the SQL of each operator", () => {
   });
 
   function where(...filters: Filter[]): SqlQuery {
-    const sql = buildSummarySql(def, { ...BASE, filters }, []);
+    const sql = buildCountSql(
+      {
+        ...def,
+      },
+      { ...BASE, filters },
+    );
     const match = /WHERE (.*)$/.exec(sql.text);
     return { text: match ? match[1] : sql.text, values: sql.values };
   }
@@ -198,7 +208,7 @@ describe("the SQL of each operator", () => {
       values: [],
     });
     expect(where({ field: "note", op: "not_blank" })).toEqual({
-      text: "(t.note IS NOT NULL AND t.note <> '')",
+      text: "t.note IS NOT NULL AND t.note <> ''",
       values: [],
     });
     expect(where({ field: "tags", op: "blank" })).toEqual({

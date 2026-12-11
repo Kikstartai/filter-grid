@@ -10,7 +10,6 @@ import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
 import { OrdersQueryProvider } from "../orders-provider";
-import { readFirstOrdersPage } from "../orders-server";
 import { OrdersViewTypes } from "./orders-view-types";
 
 interface OrdersWorkspaceProps {
@@ -20,10 +19,8 @@ interface OrdersWorkspaceProps {
 }
 
 async function OrdersGrid({ title, searchParams, dir }: OrdersWorkspaceProps) {
-  const queryString = toQueryString(await searchParams);
-  const initialPage = await readFirstOrdersPage(queryString);
   return (
-    <OrdersQueryProvider queryString={queryString} initialPage={initialPage}>
+    <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
       <WorkspaceHead title={title} />
       <WorkspaceParts filters={dir === "rtl" ? "sidebar" : "pills"}>
         <OrdersViewTypes />

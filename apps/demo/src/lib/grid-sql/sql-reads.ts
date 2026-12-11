@@ -1,11 +1,7 @@
 import {
   getField,
-  listTotalFields,
-  PAGE_LIMIT_DEFAULT,
-  PAGE_LIMIT_MAX,
-  SourceError,
+  isCombineOr,
   toGroupsResult,
-  validateRead,
   type BaseGridDef,
   type FieldOption,
   type GridRow,
@@ -21,44 +17,43 @@ import {
   type RowsRequest,
   type SummaryIncludes,
   type Summary,
+  type TotalResult,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
   buildOptionsQuery,
   buildRowQuery,
+  buildRowsQuery,
+  buildTotalsQuery,
   selectOptions,
   toBucketValue,
   toLaneCounts,
   toLanePages,
+  toPageResult,
   toLanesAnswer,
+  toTotalResults,
 } from "@kikstart/filter-grid";
-import { sumColumn, toDatabaseProblem } from "@/lib/grid-query";
+import {
+  buildKeysetCondition,
+  sumColumn,
+  toDatabaseProblem,
+} from "@/lib/grid-query";
 
 import {
+  buildCountSql,
   groupLaneRows,
   printGroupSql,
   printLaneCountsSql,
   printLaneRowsSql,
   printOptionsSql,
   printRowSql,
-  identifier,
+  printRowsSql,
+  printTotalsSql,
   type SqlLookup,
   type SqlQuery,
 } from "./sql";
-import { toNextCursor } from "./sql-cursor";
 import type { SqlGridDef } from "./sql-def";
 import { buildTransitionsSql } from "./sql-moves";
-import {
-  applyCursor,
-  applyFilters,
-  applyLimit,
-  applySearch,
-  applySorts,
-  column,
-  fenceMatchAny,
-  startSelect,
-  toSql,
-} from "./sql-select";
 import type { SqlTransitions } from "./sql-write";
 
 export type SqlExecutor = <T extends object>(
@@ -103,37 +98,6 @@ export interface SqlLanes {
   transitions?: SqlTransitions;
 }
 
-function requireReadable(def: SqlGridDef, query: QueryState): void {
-  const problem = validateRead(def, query);
-  if (problem) {
-    throw new SourceError(problem.code, problem.params);
-  }
-}
-
-function clampPageLimit(limit: number): number {
-  if (!Number.isFinite(limit) || limit < 1) {
-    return PAGE_LIMIT_DEFAULT;
-  }
-  return Math.min(Math.floor(limit), PAGE_LIMIT_MAX);
-}
-
-// One row past the page is read, so whether a next page exists is known without a count.
-export function buildPageSql(
-  def: SqlGridDef,
-  query: QueryState,
-  limit: number,
-): SqlQuery {
-  requireReadable(def, query);
-  let select = startSelect(def);
-  select = applyFilters(select, query);
-  select = applySearch(select, query);
-  select = fenceMatchAny(select, query);
-  select = applySorts(select, query);
-  select = applyCursor(select, query);
-  select = applyLimit(select, clampPageLimit(limit) + 1);
-  return toSql(select);
-}
-
 async function readPage(
   execute: SqlExecutor,
   def: SqlGridDef,
@@ -144,39 +108,49 @@ async function readPage(
   if (limit === 0) {
     return { rows: [], nextCursor: null };
   }
-  const size = clampPageLimit(limit);
-  const read = buildPageSql(def, query, limit);
-  const rows = await runSql<GridRow>(execute, read, signal);
-  const page = rows.slice(0, size);
-  const last = page.at(-1);
-  return {
-    rows: page,
-    nextCursor:
-      rows.length > size && last ? toNextCursor(def, query, last) : null,
-  };
+  const asked = buildRowsQuery(def, query, limit, buildKeysetCondition);
+  const rows = await runSql<GridRow>(
+    execute,
+    printRowsSql(def, asked, isCombineOr(query)),
+    signal,
+  );
+  return toPageResult(def, query, asked, rows);
 }
 
-function summaryColumns(sums: string[]): string {
-  return [
-    "count(*)::float8 AS count",
-    ...sums.map(
-      (key) =>
-        `coalesce(sum(${column(key)}), 0)::float8 AS ${identifier(sumColumn(key))}`,
-    ),
-  ].join(", ");
-}
-
-// The count and each total field's sum in one statement over the filtered rows, the cursor and group ignored.
-export function buildSummarySql(
+async function readCount(
+  execute: SqlExecutor,
   def: SqlGridDef,
   query: QueryState,
-  sums: string[],
-): SqlQuery {
-  requireReadable(def, query);
-  let select = startSelect(def, summaryColumns(sums));
-  select = applyFilters(select, query);
-  select = applySearch(select, query);
-  return toSql(select);
+  signal?: AbortSignal,
+): Promise<number> {
+  const [row] = await runSql<{ count: number }>(
+    execute,
+    buildCountSql(def, query),
+    signal,
+  );
+  return Number(row.count);
+}
+
+async function readTotals(
+  execute: SqlExecutor,
+  def: SqlGridDef,
+  query: QueryState,
+  signal?: AbortSignal,
+): Promise<TotalResult[]> {
+  const totalled = buildTotalsQuery(def, query);
+  if (totalled.sums.length === 0) {
+    return [];
+  }
+  const [row] = await runSql<SummedRow>(
+    execute,
+    printTotalsSql(def, totalled),
+    signal,
+  );
+  return toTotalResults(
+    totalled,
+    readSums(totalled.sums, row),
+    Number(row.count),
+  );
 }
 
 async function readSummary(
@@ -186,30 +160,13 @@ async function readSummary(
   { includeCount, includeTotals }: SummaryIncludes,
   signal?: AbortSignal,
 ): Promise<Summary> {
-  const sums = includeTotals
-    ? listTotalFields(def).map((field) => field.key)
-    : [];
-  if (!includeCount && sums.length === 0) {
-    return includeTotals ? { totals: [] } : {};
-  }
-  const [row] = await runSql<SummedRow>(
-    execute,
-    buildSummarySql(def, query, sums),
-    signal,
-  );
-  const count = Number(row.count);
+  const [count, totals] = await Promise.all([
+    includeCount ? readCount(execute, def, query, signal) : undefined,
+    includeTotals ? readTotals(execute, def, query, signal) : undefined,
+  ]);
   return {
-    ...(includeCount ? { count } : {}),
-    ...(includeTotals
-      ? {
-          totals: sums.map((field) => ({
-            field,
-            available: true as const,
-            sum: Number(row[sumColumn(field)]),
-            rows: count,
-          })),
-        }
-      : {}),
+    ...(count === undefined ? {} : { count }),
+    ...(totals === undefined ? {} : { totals }),
   };
 }
 
@@ -247,7 +204,6 @@ export async function sqlRows(
   signal?: AbortSignal,
 ): Promise<RowsAnswer> {
   const def = toSqlDef(table, given);
-  requireReadable(def, query);
   const [answer, summary] = await Promise.all([
     query.group.length > 0
       ? readGroups(execute, def, query, signal)

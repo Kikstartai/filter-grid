@@ -59,7 +59,7 @@ export {
   ORDERS_ROWS_PATH,
 } from "./grid-oracle";
 
-// A filter too slow for the database comes back as the route answers a cancelled statement.
+// A filter too slow for the database comes back as PostgREST answers a cancelled statement.
 export async function timeOutFilter(page: Page, column: string) {
   await page.route(
     (url) =>
@@ -67,9 +67,14 @@ export async function timeOutFilter(page: Page, column: string) {
       decodeURIComponent(url.search).includes(`${column}.`),
     (route) =>
       route.fulfill({
-        status: 504,
+        status: 500,
         contentType: "application/json",
-        body: JSON.stringify({ code: "query_timeout", params: {} }),
+        body: JSON.stringify({
+          code: "57014",
+          message: "canceling statement due to statement timeout",
+          details: null,
+          hint: null,
+        }),
       }),
   );
 }
@@ -261,7 +266,7 @@ export async function watchUrl(page: Page, rowsPath: string) {
   const rows: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    const aggregate = url.searchParams.get("limit") === "0";
+    const aggregate = url.searchParams.get("select")?.includes("()") ?? false;
     if (url.pathname === rowsPath && request.method() === "GET" && !aggregate) {
       rows.push(decodeURIComponent(url.search));
     }

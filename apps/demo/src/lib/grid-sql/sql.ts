@@ -2,6 +2,7 @@ import {
   getField,
   getSortField,
   holdsText,
+  isCombineOr,
   isNumberType,
   listReadFields,
   SourceError,
@@ -13,16 +14,27 @@ import {
   type GridRow,
   type QueryState,
   type TextCondition,
+  buildCountQuery,
   buildGroupsQuery,
+  buildRowsQuery,
+  buildTotalsQuery,
   type BucketKey,
+  type CountQuery,
   type GroupsQuery,
   type LaneCountsQuery,
   type LaneRowsQuery,
   type OptionsQuery,
   type OrderTerm,
   type RowQuery,
+  type RowsQuery,
+  type TotalsQuery,
 } from "@kikstart/filter-grid";
-import { escapeLike, sumColumn, type ReadCondition } from "@/lib/grid-query";
+import {
+  buildKeysetCondition,
+  escapeLike,
+  sumColumn,
+  type ReadCondition,
+} from "@/lib/grid-query";
 
 import type { SqlGridDef } from "./sql-def";
 
@@ -310,11 +322,66 @@ function orderBy(def: SqlGridDef, order: OrderTerm[]): string {
     .join(", ");
 }
 
+// An OR across fields has no index that also gives the order, so under Match any the rows are read first, behind OFFSET 0, and sorted after: an ordered walk of the sort index would not stop when few rows match.
+function printOrderedSql(
+  def: SqlGridDef,
+  rows: RowsQuery<ReadCondition>,
+  matchAny: boolean,
+  limit: number,
+): SqlQuery {
+  const params = new Params();
+  const filtered = printClauses(def, rows.where, params);
+  const table = matchAny
+    ? `(SELECT ${listReadFields(def)
+        .map((field) => column(field.key))
+        .join(
+          ", ",
+        )} FROM ${from(def)}${whereClause(filtered)} OFFSET 0) ${TABLE_ALIAS}`
+    : from(def);
+  const clauses = [
+    ...(matchAny ? [] : filtered),
+    ...printClauses(def, rows.after, params),
+  ];
+  return {
+    text: `SELECT ${selectList(def)} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(def, rows.order)} LIMIT ${limit}`,
+    values: params.values,
+  };
+}
+
+export function printRowsSql(
+  def: SqlGridDef,
+  rows: RowsQuery<ReadCondition>,
+  matchAny = false,
+): SqlQuery {
+  return printOrderedSql(def, rows, matchAny, rows.limit + 1);
+}
+
+export function buildPageSql(
+  def: SqlGridDef,
+  query: QueryState,
+  limit: number,
+): SqlQuery {
+  return printRowsSql(
+    def,
+    buildRowsQuery(def, query, limit, buildKeysetCondition),
+    isCombineOr(query),
+  );
+}
+
 export function printRowSql(def: SqlGridDef, row: RowQuery): SqlQuery {
   const params = new Params();
   const where = printWhere(def, row.where, params);
   return {
     text: `SELECT ${selectList(def)} FROM ${from(def)}${where} LIMIT 1`,
+    values: params.values,
+  };
+}
+
+export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
+  const params = new Params();
+  const where = printWhere(def, count.where, params);
+  return {
+    text: `SELECT count(*)::float8 AS count FROM ${from(def)}${where}`,
     values: params.values,
   };
 }
@@ -377,6 +444,10 @@ export function printLaneCountsSql(
   };
 }
 
+export function buildCountSql(def: SqlGridDef, query: QueryState): SqlQuery {
+  return printCountSql(def, buildCountQuery(def, query));
+}
+
 function sumList(def: SqlGridDef, sums: string[]): string {
   return sums
     .map(
@@ -384,6 +455,21 @@ function sumList(def: SqlGridDef, sums: string[]): string {
         `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${identifier(sumColumn(key))}`,
     )
     .join("");
+}
+
+export function printTotalsSql(def: SqlGridDef, totals: TotalsQuery): SqlQuery {
+  if (totals.sums.length === 0) {
+    throw new Error("the grid declares no totals");
+  }
+  const params = new Params();
+  return {
+    text: `SELECT count(*)::float8 AS count${sumList(def, totals.sums)} FROM ${from(def)}${printWhere(def, totals.where, params)}`,
+    values: params.values,
+  };
+}
+
+export function buildTotalSql(def: SqlGridDef, query: QueryState): SqlQuery {
+  return printTotalsSql(def, buildTotalsQuery(def, query));
 }
 
 // An empty text is as blank as a missing value, so it joins the blank bucket.

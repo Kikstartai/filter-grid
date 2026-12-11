@@ -36,7 +36,7 @@ export const DEMO_LINKS: DemoLink[] = [
   {
     href: "/storefront",
     label: "Storefront",
-    note: "a server-rendered product list: SQL reads the first page into the HTML, a next link works without script, and Load more continues through the Neon Data API",
+    note: "a server-rendered product list: SQL reads the first page into the HTML, a next link works without script, and Load more continues through the same read on a GET route",
   },
   {
     href: "/memory",

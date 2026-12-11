@@ -109,7 +109,7 @@ async function readRefusal(client: Client, text: string) {
 }
 
 describe("the grid_reader role", () => {
-  test("reads the catalog, the orders table and its lookups, and none of the views the Data API read", async () => {
+  test("reads the catalog, the orders table and its lookups, and not the orders view or the conformance table", async () => {
     const client = connectAs("grid_reader");
     await client.connect();
     try {

@@ -80,7 +80,7 @@ async function expectStatusAgrees(page: import("@playwright/test").Page) {
   await expect(loaded(page)).toHaveAttribute("data-pages", String(pages));
 }
 
-test("with script, scrolling the wheel to the bottom appends the next page from the GET route, with no click, server action or Data API request", async ({
+test("with script, scrolling the wheel to the bottom appends the next page from the GET route, with no click, server action or request to another origin", async ({
   page,
 }) => {
   const requests = recordRequests(page);

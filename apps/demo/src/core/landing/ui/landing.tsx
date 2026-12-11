@@ -28,7 +28,7 @@ export function LandingHero() {
       <p className="landing-lead">
         A composable grid, its filters and three view types around one query,
         built on UI SDK. Give it rows, or your own functions: the orders grid
-        here reads 620,000 rows in Postgres through the Neon Data API.
+        here reads 620,000 rows in Postgres through GET routes over Drizzle.
       </p>
       <pre className="landing-install" data-install>
         <code>{INSTALL_LINE}</code>

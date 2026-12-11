@@ -1,6 +1,6 @@
 # filter-grid
 
-A composable data grid with filters, in three layouts (table, list and board), built on [UI SDK](https://ui-sdk.dev). The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
+A composable data grid with filters, in three view types (table, list and board), built on [UI SDK](https://ui-sdk.dev). The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
 
 Live demo: https://query-grid.vercel.app
 
@@ -8,7 +8,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Principles
 
-1. **Composition from the ground up.** Instead of a data grid library beside a list library, the table, list and board are three compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every layout is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
+1. **Composition from the ground up.** Instead of a data grid library beside a list library, the table, list and board are three compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every view type is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
 2. **Agent-friendly by design.** Field, filter and sort defs are plain data; a refusal from the application reaches the user as a code with a message.
 
 ## Features
@@ -16,7 +16,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Grid**
 
 - **Row data: client and server.** A client grid works in the browser; a server grid calls your functions one page at a time.
-- **URL state and saved views.** The query (filters, search, sort, grouping, layout and the open row) lives in the URL, so Back undoes a change and a link shares it. A saved view keeps a query and its columns in the browser; the def can also preset views.
+- **URL state and saved views.** The query (filters, search, sort, grouping, view type and the open row) lives in the URL, so Back undoes a change and a link shares it. A saved view keeps a query and its columns in the browser; the def can also preset views.
 - **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
 - **Theming.** Styled by UI SDK design tokens, with stable `fg-` classes for anything more.
 - **CSV export.** A client grid downloads its whole filtered result as a CSV file; a server grid calls your own export.
@@ -50,7 +50,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 **Components**
 
-- **Layouts (table, list, board).** The same query shows as a table, a list or a board.
+- **View types (table, list, board).** The same query shows as a table, a list or a board.
 - **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
   - **Pill bar.** Each filter is a pill that opens its control in a popover; Add filter lists the rest.
   - **Sidebar.** The filters stay open in a side panel for browsing, a drawer on a phone.
@@ -195,7 +195,7 @@ Each route decodes the query with `decodeQuery`, holds it to the def with `valid
 
 ### Row links
 
-Give a layout `rowHref` and each row opens its own page. Pass the router's link component once, on the provider, so the click changes page inside the application; without `link` the row is a plain link. Turn off its viewport prefetch, or every row on screen sends a request.
+Give a view type `rowHref` and each row opens its own page. Pass the router's link component once, on the provider, so the click changes page inside the application; without `link` the row is a plain link. Turn off its viewport prefetch, or every row on screen sends a request.
 
 ```tsx
 import type { GridLinkProps } from "@kikstart/filter-grid-react";
@@ -224,13 +224,13 @@ The grid renders a small inline script that applies a saved layout before the fi
 
 **The provider.** `FilterGridProvider` holds one grid: it builds the query store and the stores that follow it, and gives them to every component below. It takes the def, then either `rows` (a client grid) or `server` (a server grid's functions), plus presentation and browser bounds with defaults. Two grids on one page are two providers.
 
-**The components.** `@kikstart/filter-grid-react/ui` holds the grid's parts: the table, list and board layouts, the filter bar, pills and sidebar, the count, totals, export and saved views. Each reads its grid from the provider, so you place only the ones you want, where you want them. For a UI of your own, use the hooks with core's stores and `./ui` behaviours.
+**The components.** `@kikstart/filter-grid-react/ui` holds the grid's parts: the table, list and board view types, the filter bar, pills and sidebar, the count, totals, export and saved views. Each reads its grid from the provider, so you place only the ones you want, where you want them. For a UI of your own, use the hooks with core's stores and `./ui` behaviours.
 
 **Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. A server grid's functions are the application's own, calling whatever backend it has: each is given the grid's request and answers rows and an opaque next cursor, a group level, the count and totals it was asked for, every lane's first page, or a problem. A move reaches `moveRow` as its intent, the row, its new lane and the rows it lands between, with the ranks core planned, which the application stores or ignores. The library ships no data access; the demo's SQL and PostgREST functions (`apps/demo/src/lib/grid-sql`, `grid-postgrest`) are application code to copy.
 
 **Refusals.** Any function may refuse by throwing a `SourceError(code, params)` or returning `{ code, params }`. The user sees the `errors.<code>` message where the result would have been, after the request; nothing is disabled in advance. Every sentence comes from core's `./messages` catalogue (English built in) or the provider's `messages`, which may override any key and add the application's own codes; `locale` and `currency` format every number, sum and date.
 
-**Grid state.** The provider holds one `GridState`, `{ query, layout }`: the query is the filters, search, sort, grouping, display (table, list or board), Edit mode and the open row; the layout is the columns, the sidebar's open state and the row panel's width. `useGridState()` reads, sets and watches it. `initialState` seeds it, so the server and the hydrating client render the same grid, and `initialPage` gives the first page. Two adapters decide where it lives.
+**Grid state.** The provider holds one `GridState`, `{ query, layout }`: the query is the filters, search, sort, grouping, view type (table, list or board), Edit mode and the open row; the layout is the columns, the sidebar's open state and the row panel's width. `useGridState()` reads, sets and watches it. `initialState` seeds it, so the server and the hydrating client render the same grid, and `initialPage` gives the first page. Two adapters decide where it lives.
 
 **The URL.** The `url` adapter holds the query. By default it is the address bar, read and written on the History and Navigation APIs with no router dependency: a deliberate change is a history entry, so Back undoes it, and a link shares the grid as it is. On the server, turn the request's query string into the first state with core's `readGridQuery`. Change the query only through the grid's actions, never by writing its URL keys. A grid that must not touch the address bar passes its own `GridUrl`:
 

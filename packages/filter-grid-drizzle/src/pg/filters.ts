@@ -219,7 +219,7 @@ function betweenOf(
 }
 
 // One filter by its operator: a new operator in core is a type error here until it is built.
-function buildFilter(
+export function buildFilter(
   column: PgColumn,
   field: BaseFieldDef,
   filter: Filter,

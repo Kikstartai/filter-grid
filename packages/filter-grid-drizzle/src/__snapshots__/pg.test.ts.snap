@@ -1,0 +1,20 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`drizzleLanes, drizzleOptions and drizzleRow each lane reads its own page through a lateral join, and its count beside it 1`] = `
+[
+  "select l.lane, "p"."id", "p"."name", "p"."note", "p"."status", "p"."tags", "p"."total", "p"."rate", "p"."created_at" from unnest(cast($1 as text[])) with ordinality as l(lane, at) cross join lateral (select "id", "name", "note", "status", "tags", "total", "rate", "created_at", row_number() over (order by "things"."created_at" desc, "things"."id" desc) as "lane#at" from "things" where ("things"."status" in ($2, $3) and "things"."status" = l.lane) order by "things"."created_at" desc, "things"."id" desc limit $4) "p" order by l.at, "lane#at"",
+  "select "status"::text, count(*) from "things" where "things"."status" in ($1, $2) group by "things"."status"",
+]
+`;
+
+exports[`drizzleLanes, drizzleOptions and drizzleRow a field's options group its values, least label first, and a typed text matches the label 1`] = `
+[
+  "select "note"::text, min("things"."note"::text collate "pg_c_utf8") collate "pg_c_utf8" from "things" where (("things"."note" is not null and "things"."note" <> $1) and ("things"."note" is not null and "things"."note" <> $2) and "things"."note" ilike $3) group by "things"."note" order by min("things"."note"::text collate "pg_c_utf8") collate "pg_c_utf8" asc, "things"."note"::text collate "pg_c_utf8" asc limit $4",
+]
+`;
+
+exports[`drizzleLanes, drizzleOptions and drizzleRow a row is read by its key, and a key that cannot name one reads as none 1`] = `
+[
+  "select "id", "name", "note", "status", "tags", "total", "rate", "created_at" from "things" where "things"."id" = $1 limit $2",
+]
+`;

@@ -23,7 +23,10 @@ import {
   buildFilters,
   buildSearch,
   buildSorts,
+  drizzleLanes,
+  drizzleOptions,
   drizzlePaginate,
+  drizzleRow,
   normalizePageLimit,
   toPage,
 } from "./pg.ts";
@@ -260,6 +263,7 @@ describe("toPage", () => {
 
 const SUMMED: BaseGridDef = {
   ...DEF,
+  laneField: "status",
   totalFields: ["total"],
   groups: ["status", "note"],
 };
@@ -315,5 +319,52 @@ describe("drizzlePaginate", () => {
     });
     expect(texts).toEqual([`select count(*) from "things"`]);
     expect(answer).toEqual({ rows: [], nextCursor: null, count: 3 });
+  });
+});
+
+describe("drizzleLanes, drizzleOptions and drizzleRow", () => {
+  test("each lane reads its own page through a lateral join, and its count beside it", async () => {
+    const { db: laning, texts } = recording((text) =>
+      text.includes("group by") ? [["open", 4]] : [],
+    );
+    const answer = await drizzleLanes(laning, things, SUMMED, {
+      ...BASE,
+      lanes: ["open", "done"],
+      limit: 2,
+      includeCounts: true,
+    });
+    expect(texts).toMatchSnapshot();
+    expect(answer).toEqual({
+      lanes: [
+        { lane: "open", rows: [], nextCursor: null, count: 4 },
+        { lane: "done", rows: [], nextCursor: null, count: 0 },
+      ],
+    });
+  });
+
+  test("a field's options group its values, least label first, and a typed text matches the label", async () => {
+    const { db: listing, texts } = recording(() => [["note a", "note a"]]);
+    const answer = await drizzleOptions(listing, things, SUMMED, "note", {
+      query: "no",
+    });
+    expect(texts).toMatchSnapshot();
+    expect(answer).toEqual([{ value: "note a", label: "note a" }]);
+  });
+
+  test("a declared field's options never reach the database", async () => {
+    const { db: listing, texts } = recording(() => []);
+    expect(
+      await drizzleOptions(listing, things, SUMMED, "status", { query: "do" }),
+    ).toEqual([{ value: "done", label: "Done" }]);
+    expect(texts).toEqual([]);
+  });
+
+  test("a row is read by its key, and a key that cannot name one reads as none", async () => {
+    const { db: reading, texts } = recording(() => []);
+    expect(await drizzleRow(reading, things, SUMMED, ID.toUpperCase())).toBe(
+      null,
+    );
+    expect(await drizzleRow(reading, things, SUMMED, "nope")).toBe(null);
+    expect(texts).toMatchSnapshot();
   });
 });

@@ -1,12 +1,10 @@
 import {
   getField,
-  GROUP_KEEP_ORDER,
   GROUP_LIMIT,
   holdsText,
   listTotalFields,
   SourceError,
-  toBucketValue,
-  toGroupsResult,
+  toGroupValue,
   type BaseGridDef,
   type GridRow,
   type GroupsResult,
@@ -29,7 +27,11 @@ import { buildFilters, buildSearch } from "./filters.ts";
 import { buildCursor, buildSorts } from "./order.ts";
 import { normalizePageLimit, toPage } from "./page.ts";
 
-export type GridDatabase = PgDatabase<PgQueryResultHKT>;
+// Any Drizzle Postgres database, whatever its driver and schema.
+export type GridDatabase = PgDatabase<
+  PgQueryResultHKT,
+  Record<string, unknown>
+>;
 
 function buildWhere(
   def: BaseGridDef,
@@ -73,7 +75,7 @@ async function readPage(
   return toPage(def, query, rows as GridRow[], limit);
 }
 
-// A text field's empty text heads the blank group with its nulls; a tie on count is broken by the bucket in the column's own order.
+// A text field's empty text heads the blank group with its nulls; the groups rank largest first, ties by the bucket in the column's own order, and are cut before a value that heads no group is dropped.
 async function readGroups(
   db: GridDatabase,
   table: PgTable,
@@ -101,22 +103,23 @@ async function readGroups(
     .groupBy(bucket)
     .orderBy(desc(count()), sql`${bucket} asc nulls last`)
     .limit(GROUP_LIMIT + 1);
-  const key = {
-    field: field.key,
-    label: labelField ?? null,
-    emptyIsBlank: holdsText(field),
+  return {
+    groups: rows.slice(0, GROUP_LIMIT).flatMap((row) => {
+      const value = toGroupValue(field, row.value);
+      if (value === null) {
+        return [];
+      }
+      return [
+        {
+          value,
+          label: row.label,
+          count: row.count,
+          sums: readSums(row.sums),
+        },
+      ];
+    }),
+    truncated: rows.length > GROUP_LIMIT,
   };
-  return toGroupsResult(
-    { order: GROUP_KEEP_ORDER, limit: GROUP_LIMIT },
-    field,
-    rows.map((row) => ({
-      value: toBucketValue(key, row.value),
-      raw: row.value,
-      label: row.label,
-      count: row.count,
-      sums: readSums(row.sums),
-    })),
-  );
 }
 
 async function readSummary(

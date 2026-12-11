@@ -4,11 +4,11 @@ import {
   defaultQuery,
   type QueryState,
   type SortDirection,
-  encodeCursor,
 } from "@kikstart/filter-grid";
 
+import { encodeCursor } from "./sql-cursor";
 import { TEST_DEF, offerAll } from "./sql-def.fixture";
-import { buildPageSql } from "./sql";
+import { buildPageSql } from "./sql-reads";
 import type { SqlGridDef } from "./sql-def";
 
 const DEF: SqlGridDef = TEST_DEF;

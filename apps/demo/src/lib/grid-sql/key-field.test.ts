@@ -1,13 +1,10 @@
 import { offerAll, recordingExecutor } from "./sql-def.fixture";
 import { describe, expect, test } from "bun:test";
 
-import {
-  type QueryState,
-  buildRowQuery,
-  decodeCursor,
-} from "@kikstart/filter-grid";
-import { sqlRows } from "./sql-reads";
-import { buildPageSql, printRowSql } from "./sql";
+import { type QueryState, buildRowQuery } from "@kikstart/filter-grid";
+import { printRowSql } from "./sql";
+import { decodeCursor } from "./sql-cursor";
+import { buildPageSql, sqlRows } from "./sql-reads";
 import type { SqlGridDef } from "./sql-def";
 
 const CUSTOMERS_DEF: SqlGridDef = offerAll({
@@ -57,6 +54,9 @@ describe("a grid keyed on customer_no", () => {
     if (!("rows" in page)) {
       throw new Error("expected a page of rows");
     }
-    expect(decodeCursor(page.nextCursor ?? "")).toEqual(["2", "c-2"]);
+    expect(decodeCursor(CUSTOMERS_DEF, BASE, page.nextCursor ?? "")).toEqual([
+      "2",
+      "c-2",
+    ]);
   });
 });

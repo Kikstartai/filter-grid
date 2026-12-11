@@ -20,18 +20,12 @@ import {
   type GridRow,
   type GridValue,
   type QueryState,
-  toNextCursor,
 } from "@kikstart/filter-grid";
 
 import { TEST_DEF } from "./sql-def.fixture";
-import {
-  buildCountSql,
-  buildGroupSql,
-  buildPageSql,
-  buildTotalSql,
-  type SqlQuery,
-  type SqlValue,
-} from "./sql";
+import { buildGroupSql, type SqlQuery, type SqlValue } from "./sql";
+import { toNextCursor } from "./sql-cursor";
+import { buildPageSql, buildSummarySql } from "./sql-reads";
 
 const CAPABILITIES = listGridCapabilities(TEST_DEF);
 
@@ -228,8 +222,7 @@ function listStatements({ query, row }: Paged): SqlQuery[] {
   return [
     buildPageSql(TEST_DEF, literal, 10),
     buildPageSql(TEST_DEF, next, 10),
-    buildCountSql(TEST_DEF, literal),
-    buildTotalSql(TEST_DEF, literal),
+    buildSummarySql(TEST_DEF, literal, ["total", "number"]),
     ...(literal.group.length > 0 ? [buildGroupSql(TEST_DEF, literal)] : []),
   ];
 }

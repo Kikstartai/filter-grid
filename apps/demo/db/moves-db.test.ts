@@ -8,35 +8,24 @@ import {
   planRowMove,
   SourceError,
   type DataSource,
-  type GridFunctions,
   type GridRow,
   type MoveWrite,
   type RowMove,
 } from "@kikstart/filter-grid";
-import { dataApiMoveRow } from "../src/lib/grid-postgrest";
-import {
-  sqlLanes,
-  sqlMoveRow,
-  sqlOptions,
-  sqlRow,
-  sqlRows,
-  sqlSaveEdits,
-  type SqlExecutor,
-  type SqlQuery,
-} from "../src/lib/grid-sql";
+import { drizzlePaginate } from "@kikstart/filter-grid-drizzle/pg";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 
 import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import { createDataApiClient } from "../src/lib/data-api";
-import { signAnonymousToken } from "../src/lib/data-api-token";
-import { ORDERS_TRANSITIONS } from "../src/core/orders/orders-tables";
+import { toGridError } from "../src/lib/database-problem";
+import { callMoveFunction } from "../src/lib/db/grid-writes";
+import { orders } from "../src/lib/db/schema";
 
 const SLOW = 60_000;
-const TABLE = ORDERS_SERVER_DEF.table;
 const TOP = 120;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
 const MANUAL = {
-  ...defaultQuery(ORDERS_SERVER_DEF),
+  ...defaultQuery(ORDERS_GRID_DEF),
   sort: [{ field: "rank", direction: "asc" as const }],
 };
 
@@ -50,15 +39,22 @@ const client = new Client({
   connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 
-// Each case runs as the Data API's anonymous role inside a transaction it rolls back, so the board's real function runs on the real orders and leaves them as they were.
-async function asAnonymous(run: () => Promise<void>): Promise<void> {
+// Each case runs inside a transaction it rolls back, so the board's real function runs on the real orders and leaves them as they were.
+async function rolledBack(run: () => Promise<void>): Promise<void> {
   await client.query("BEGIN");
   try {
-    await client.query("SET LOCAL ROLE anonymous");
     await run();
   } finally {
     await client.query("ROLLBACK");
   }
+}
+
+// The move function is called as grid_writer, the role the demo's move action writes as.
+async function asWriter<T>(run: () => Promise<T>): Promise<T> {
+  await client.query("SET LOCAL ROLE grid_writer");
+  const answer = await run();
+  await client.query("RESET ROLE");
+  return answer;
 }
 
 async function listTop(status?: string): Promise<RankRow[]> {
@@ -83,9 +79,11 @@ function toGridRow(row: RankRow): GridRow {
 }
 
 async function moveOrders(writes: unknown): Promise<RankRow[]> {
-  const { rows } = await client.query<RankRow>(
-    "SELECT id, rank::text AS rank, status_code FROM move_orders($1::jsonb)",
-    [JSON.stringify(writes)],
+  const { rows } = await asWriter(() =>
+    client.query<RankRow>(
+      "SELECT id, rank::text AS rank, status_code FROM move_orders($1::jsonb)",
+      [JSON.stringify(writes)],
+    ),
   );
   return rows;
 }
@@ -103,7 +101,7 @@ async function planOn(
   extra: RankRow[] = [],
 ): Promise<MoveWrite[]> {
   return planRowMove(
-    ORDERS_SERVER_DEF,
+    ORDERS_GRID_DEF,
     HELD_ONLY,
     { query: MANUAL, rows: rows.map(toGridRow), nextCursor: null },
     move,
@@ -139,27 +137,13 @@ async function readSourceRefusal(run: () => Promise<unknown> | undefined) {
   }
 }
 
-// Every list sent through the Data API is one the function refuses, since its call commits.
-async function readApiRefusal(run: () => Promise<unknown> | undefined) {
-  try {
-    await run();
-    return null;
-  } catch (error) {
-    if (error instanceof SourceError) {
-      return { code: error.code, params: error.params };
-    }
-    throw error;
-  }
-}
-
 function placeAfter(order: string[], id: string, anchor: string): string[] {
   const rest = order.filter((item) => item !== id);
   const at = rest.indexOf(anchor) + 1;
   return [...rest.slice(0, at), id, ...rest.slice(at)];
 }
 
-const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
-  (await client.query(sql.text, sql.values)).rows as T[];
+const db = drizzle({ client });
 
 beforeAll(async () => {
   await client.connect();
@@ -173,7 +157,7 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "a planned move writes the moved order alone, at the rank core gave it",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const top = await listTop();
         const at = findGap(top);
         const [first, second, , , moving] = top.slice(at);
@@ -197,7 +181,7 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "a stale write is refused as move_conflict and writes nothing, whether the moved order or a checked one went stale",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const top = await listTop();
         const [first, , , , moving] = top;
         const writes = await planOn(top, {
@@ -232,7 +216,7 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "a lane the transitions refuse is refused as transition_refused and writes neither the lane nor the place",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const [moving] = await listTop("pending");
         const shipped = await listTop("shipped");
         const writes = await planOn(
@@ -262,7 +246,7 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "a missing moved order is unknown_row, any other missing order move_conflict, and a list with no writes or one order twice an invalid value",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const [first, second] = await listTop();
         const rank = Number(first.rank);
         expect(
@@ -297,7 +281,7 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "a lane change to the lane the order is in is no step and is allowed",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const [moving] = await listTop("shipped");
         const rank = Number(moving.rank);
         const changed = await moveOrders([
@@ -311,7 +295,7 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "a move across lanes writes the status and the place in one call",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const [moving] = await listTop("pending");
         const paid = await listTop("paid");
         const [anchor, next] = paid;
@@ -339,7 +323,7 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "moves into one gap until it runs out spread the window core planned, and the order stays as moved",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const start = await listTop();
         let order = start.map((row) => row.id);
         const anchor = start[10].id;
@@ -377,43 +361,18 @@ describe("the orders' move function writes the list core planned", () => {
   );
 
   test(
-    "the SQL source writes a planned move and refuses as the orders' function does",
+    "the demo's move path writes a planned move as grid_writer and answers each refusal with the function's code",
     async () => {
-      const source: GridFunctions = {
-        getRows: (request, signal) =>
-          sqlRows(execute, TABLE, ORDERS_GRID_DEF, request, signal),
-        getRow: (key, signal) =>
-          sqlRow(execute, TABLE, ORDERS_GRID_DEF, key, signal),
-        getLanes: (request, signal) =>
-          sqlLanes(
-            execute,
-            TABLE,
-            ORDERS_GRID_DEF,
-            { transitions: ORDERS_TRANSITIONS },
-            request,
-            signal,
-          ),
-        getOptions: (field, search, signal) =>
-          sqlOptions(
-            execute,
-            TABLE,
-            ORDERS_GRID_DEF,
-            {},
-            field,
-            search,
-            signal,
-          ),
-        saveEdits: (edits) =>
-          sqlSaveEdits(execute, TABLE, ORDERS_GRID_DEF, edits, {
-            fields: [],
-            transitions: ORDERS_TRANSITIONS,
-          }),
+      const reader = createGridSource(ORDERS_GRID_DEF, {
+        getRows: (request) =>
+          drizzlePaginate(db, orders, ORDERS_GRID_DEF, request),
         moveRow: (intent) =>
-          sqlMoveRow(execute, TABLE, ORDERS_GRID_DEF, intent, {
-            transitions: ORDERS_TRANSITIONS,
+          asWriter(() =>
+            callMoveFunction(db, sql`move_orders`, intent.writes),
+          ).catch((error: unknown) => {
+            throw toGridError(error);
           }),
-      };
-      const reader = createGridSource(ORDERS_SERVER_DEF, source);
+      });
       const [moving] = await listTop("pending");
       const shipped = await listTop("shipped");
       const top = await listTop();
@@ -459,13 +418,12 @@ describe("the orders' move function writes the list core planned", () => {
         [{ id: moving.id, expected: rank, rank, lane: "shipped" }],
       ];
       const bySource: unknown[] = [];
-      const byFunction: unknown[] = [];
       await client.query("BEGIN");
       try {
         for (const writes of lists.slice(0, -1)) {
           bySource.push(
             await readSourceRefusal(() =>
-              source.moveRow?.({
+              reader.moveRow({
                 key: writes[0]?.id ?? "",
                 after: null,
                 before: null,
@@ -476,7 +434,7 @@ describe("the orders' move function writes the list core planned", () => {
         }
         bySource.push(
           await readSourceRefusal(() =>
-            source.moveRow?.({
+            reader.moveRow({
               key: moving.id,
               lane: "shipped",
               after: null,
@@ -486,7 +444,7 @@ describe("the orders' move function writes the list core planned", () => {
           ),
         );
         const writes = await planRowMove(
-          ORDERS_SERVER_DEF,
+          ORDERS_GRID_DEF,
           reader,
           { query: MANUAL, rows: top.map(toGridRow), nextCursor: null },
           {
@@ -508,27 +466,6 @@ describe("the orders' move function writes the list core planned", () => {
       } finally {
         await client.query("ROLLBACK");
       }
-      await asAnonymous(async () => {
-        for (const writes of lists) {
-          byFunction.push(await readRefusal(() => moveOrders(writes)));
-        }
-      });
-      const { token } = await signAnonymousToken();
-      const dataApi = createDataApiClient(token);
-      const byApi: unknown[] = [];
-      for (const writes of lists) {
-        byApi.push(
-          await readApiRefusal(() =>
-            dataApiMoveRow(dataApi, "move_orders", ORDERS_GRID_DEF, {
-              key: writes[0]?.id ?? "",
-              after: null,
-              before: null,
-              writes,
-            }),
-          ),
-        );
-      }
-      expect(byApi).toEqual(bySource);
       expect(bySource).toEqual([
         { code: "invalid_value", params: { field: "writes" } },
         { code: "invalid_value", params: { field: "writes" } },
@@ -543,20 +480,21 @@ describe("the orders' move function writes the list core planned", () => {
         { code: "transition_refused", params: { to: "shipped" } },
         { code: "transition_refused", params: { to: "shipped" } },
       ]);
-      expect(byFunction).toEqual(bySource);
     },
     SLOW,
   );
 
   test(
-    "the anonymous role reads the grid and calls the move function, and writes nothing itself",
+    "grid_writer calls the move function and writes nothing itself",
     () =>
-      asAnonymous(async () => {
+      rolledBack(async () => {
         const [first] = await listTop();
         const refused = await readRefusal(() =>
-          client.query("UPDATE orders SET note = 'x' WHERE id = $1", [
-            first.id,
-          ]),
+          asWriter(() =>
+            client.query("UPDATE orders SET note = 'x' WHERE id = $1", [
+              first.id,
+            ]),
+          ),
         );
         expect(refused?.code).toContain("permission denied");
         const old = await readRefusal(() =>

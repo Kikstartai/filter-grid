@@ -56,17 +56,14 @@ function listStorefrontReads(requests: string[]): string[] {
     .filter((path) => path.startsWith("/api/storefront/"));
 }
 
-function listDataApiRequests(
+function listForeignRequests(
   page: import("@playwright/test").Page,
   requests: string[],
 ): string[] {
   const origin = new URL(page.url()).origin;
   return requests.filter((request) => {
     const url = new URL(request);
-    return (
-      (url.protocol.startsWith("http") && url.origin !== origin) ||
-      url.pathname === "/api/data-token"
-    );
+    return url.protocol.startsWith("http") && url.origin !== origin;
   });
 }
 
@@ -106,7 +103,7 @@ test("with script, scrolling the wheel to the bottom appends the next page from 
   await expect(page).toHaveURL(/\/storefront$/);
   expect(listStorefrontReads(requests)).toContain("/api/storefront/rows");
   expect(actions).toEqual([]);
-  expect(listDataApiRequests(page, requests)).toEqual([]);
+  expect(listForeignRequests(page, requests)).toEqual([]);
 });
 
 test("pressing End again and again appends every page until the Load more link goes", async ({
@@ -161,7 +158,7 @@ test("two categories restart the list at their first page, and scrolling appends
     new Set(["/api/storefront/rows"]),
   );
   expect(actions).toEqual([]);
-  expect(listDataApiRequests(page, requests)).toEqual([]);
+  expect(listForeignRequests(page, requests)).toEqual([]);
 });
 
 test("a failed page loads nothing more on its own, and clicking Load more asks for it again", async ({

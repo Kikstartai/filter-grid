@@ -94,35 +94,63 @@ describe("the catalog's text order", () => {
   });
 });
 
+function connectAs(role: string): Client {
+  return new Client({
+    connectionString: process.env.FILTER_GRID_DATABASE_URL,
+    options: `-c role=${role}`,
+  });
+}
+
+async function readRefusal(client: Client, text: string) {
+  return client.query(text).then(
+    () => null,
+    (error: { code?: string }) => error.code,
+  );
+}
+
 describe("the grid_reader role", () => {
-  test("reads the catalog and the orders table, and none of the orders views", async () => {
-    const client = new Client({
-      connectionString: process.env.FILTER_GRID_DATABASE_URL,
-      options: "-c role=grid_reader",
-    });
+  test("reads the catalog, the orders table and its lookups, and none of the views the Data API read", async () => {
+    const client = connectAs("grid_reader");
     await client.connect();
     try {
-      const catalog = await client.query(
-        "SELECT count(*)::int AS n FROM catalog_products",
-      );
-      expect(catalog.rows[0].n).toBeGreaterThan(0);
-      const orders = await client.query("SELECT 1 FROM orders LIMIT 1");
-      expect(orders.rows).toHaveLength(1);
       for (const table of [
-        "orders_grid",
+        "catalog_products",
+        "orders",
         "order_assignees",
         "order_customers",
+        "order_statuses",
         "order_status_transitions",
-        "conformance_rows",
       ]) {
-        const refused = await client
-          .query(`SELECT 1 FROM ${table} LIMIT 1`)
-          .then(
-            () => null,
-            (error: { code?: string }) => error.code,
-          );
-        expect({ table, refused }).toEqual({ table, refused: "42501" });
+        const read = await client.query(`SELECT 1 FROM ${table} LIMIT 1`);
+        expect({ table, rows: read.rows.length }).toEqual({ table, rows: 1 });
       }
+      for (const table of ["orders_grid", "conformance_rows"]) {
+        expect({
+          table,
+          refused: await readRefusal(client, `SELECT 1 FROM ${table} LIMIT 1`),
+        }).toEqual({ table, refused: "42501" });
+      }
+      expect(await readRefusal(client, "SELECT move_orders('[]'::jsonb)")).toBe(
+        "42501",
+      );
+    } finally {
+      await client.end();
+    }
+  });
+});
+
+describe("the grid_writer role", () => {
+  test("calls the orders' move and edit functions and reads no table", async () => {
+    const client = connectAs("grid_writer");
+    await client.connect();
+    try {
+      const rights = await client.query(
+        "SELECT has_function_privilege('move_orders(jsonb)', 'EXECUTE') AS move, has_function_privilege('edit_orders(jsonb)', 'EXECUTE') AS edit",
+      );
+      expect(rights.rows[0]).toEqual({ move: true, edit: true });
+      expect(await readRefusal(client, "SELECT 1 FROM orders LIMIT 1")).toBe(
+        "42501",
+      );
     } finally {
       await client.end();
     }
@@ -130,24 +158,20 @@ describe("the grid_reader role", () => {
 });
 
 describe("the anonymous role", () => {
-  test("reads the orders views, their lookups and the conformance tables, and not the catalog", async () => {
+  test("may read and call nothing", async () => {
     const client = new Client({
       connectionString: process.env.FILTER_GRID_DATABASE_URL,
     });
     await client.connect();
     try {
       const readable = await client.query(
-        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p') AND has_table_privilege('anonymous', c.oid, 'SELECT') ORDER BY c.relname",
+        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p') AND has_table_privilege('anonymous', c.oid, 'SELECT')",
       );
-      expect(readable.rows.map((row) => row.relname)).toEqual([
-        "conformance_group_rows",
-        "conformance_rows",
-        "order_assignees",
-        "order_customers",
-        "order_status_transitions",
-        "order_statuses",
-        "orders_grid",
-      ]);
+      expect(readable.rows).toEqual([]);
+      const callable = await client.query(
+        "SELECT has_function_privilege('anonymous', 'move_orders(jsonb)', 'EXECUTE') AS move",
+      );
+      expect(callable.rows[0]).toEqual({ move: false });
     } finally {
       await client.end();
     }

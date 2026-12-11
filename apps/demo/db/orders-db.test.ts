@@ -9,55 +9,56 @@ import {
   listSortableFields,
   type DataSource,
   type Filter,
-  type LaneAnswer,
   type QueryState,
 } from "@kikstart/filter-grid";
 
 import {
-  dataApiLanes,
-  dataApiOptions,
-  dataApiRow,
-  dataApiRows,
-} from "../src/lib/grid-postgrest";
+  drizzleLanes,
+  drizzleOptions,
+  drizzlePaginate,
+  drizzleRow,
+} from "@kikstart/filter-grid-drizzle/pg";
+import type { BaseGridDef } from "@kikstart/filter-grid";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import { createDataApiClient } from "../src/lib/data-api";
-import { signAnonymousToken } from "../src/lib/data-api-token";
-import {
-  sqlLanes,
-  sqlOptions,
-  sqlRow,
-  sqlRows,
-  type SqlExecutor,
-  type SqlGridDef,
-  type SqlQuery,
-} from "../src/lib/grid-sql";
+import { createDemoPool } from "../src/lib/db/pool";
+import { orders } from "../src/lib/db/schema";
 import { callGrid } from "./grid-call";
 import { toCount, toGroupLevel, toRowsPage, toTotals } from "./rows-answer";
-import { createPgExecutor } from "../src/lib/pg";
-import { createDemoPool } from "../src/lib/pg-executor";
-import { ORDERS_LANES } from "../src/core/orders/orders-tables";
 
-const OPEN: SqlGridDef = { ...ORDERS_SERVER_DEF };
-const BASE = defaultQuery(ORDERS_SERVER_DEF);
+interface SqlQuery {
+  text: string;
+  values: unknown[];
+}
+
+const OPEN = ORDERS_GRID_DEF;
+const BASE = defaultQuery(ORDERS_GRID_DEF);
 const SLOW = 60_000;
 
 const client = new Client({
   connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 let pool: Pool;
-let executor: SqlExecutor;
+let db: NodePgDatabase;
 const calls: SqlQuery[] = [];
-const execute: SqlExecutor = (sql, signal) => {
-  calls.push(sql);
-  return executor(sql, signal);
-};
+
+function readRows(
+  def: BaseGridDef,
+  request: Parameters<typeof drizzlePaginate>[3],
+) {
+  return drizzlePaginate(db, orders, def, request);
+}
 
 beforeAll(async () => {
   await client.connect();
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  executor = createPgExecutor(pool);
+  db = drizzle({
+    client: pool,
+    logger: {
+      logQuery: (text, values) => calls.push({ text, values }),
+    },
+  });
 });
 
 afterAll(async () => {
@@ -77,15 +78,14 @@ async function countSql(where: string, values: unknown[] = []) {
   return rows[0].count;
 }
 
-function get(def: SqlGridDef, path: string) {
-  return callGrid(def, execute, path);
+function get(def: BaseGridDef, path: string) {
+  return callGrid(db, orders, def, path);
 }
 
 describe("the count", () => {
-  test("correlated filters the planner underestimates are counted exactly, alike through the SQL source and the Data API", async () => {
+  test("correlated filters the planner underestimates are counted exactly, through the Drizzle reads", async () => {
     const filters = [...ORDERS_GRID_DEF.filters, "shipped_at"];
-    const apiDef = { ...ORDERS_GRID_DEF, filters };
-    const sqlDef: SqlGridDef = { ...OPEN, filters };
+    const sqlDef = { ...OPEN, filters };
     const query: QueryState = {
       ...BASE,
       filters: [
@@ -98,47 +98,13 @@ describe("the count", () => {
     );
     expect(exact).toBeGreaterThan(10_000);
     const viaSql = toCount(
-      await sqlRows(execute, sqlDef.table, sqlDef, {
+      await readRows(sqlDef, {
         ...query,
         limit: 0,
         includeCount: true,
       }),
     );
-    const { token } = await signAnonymousToken();
-    const dataApi = createDataApiClient(token);
-    const viaApi = toCount(
-      await createGridSource(apiDef, {
-        getRows: (request, signal) =>
-          dataApiRows(dataApi, "orders_grid", apiDef, request, signal),
-        getRow: (key, signal) =>
-          dataApiRow(dataApi, "orders_grid", apiDef, key, signal),
-        getOptions: (field, search, signal) =>
-          dataApiOptions(
-            dataApi,
-            "orders_grid",
-            apiDef,
-            {},
-            field,
-            search,
-            signal,
-          ),
-        getLanes: (request, signal) =>
-          dataApiLanes(
-            dataApi,
-            "orders_grid",
-            apiDef,
-            ORDERS_LANES,
-            request,
-            signal,
-          ),
-      }).getSummary(
-        query,
-        { includeCount: true },
-        new AbortController().signal,
-      ),
-    );
     expect(viaSql).toBe(exact);
-    expect(viaApi).toBe(exact);
   });
 });
 
@@ -159,47 +125,16 @@ describe("the board's lane rows", () => {
   ];
 
   test(
-    "one statement and one Data API read give every lane the page its own rows query gives, with the same cursor",
+    "one statement gives every lane the page its own rows query gives, with the same cursor",
     async () => {
       const sorts = [...ORDERS_GRID_DEF.sorts, "shipped_at"];
-      const sqlDef: SqlGridDef = { ...OPEN, sorts };
-      const apiDef = { ...ORDERS_GRID_DEF, sorts };
+      const sqlDef = { ...OPEN, sorts };
       const sql = createGridSource(sqlDef, {
-        getRows: (request, signal) =>
-          sqlRows(execute, sqlDef.table, sqlDef, request, signal),
-        getRow: (key, signal) =>
-          sqlRow(execute, sqlDef.table, sqlDef, key, signal),
-        getLanes: (request, signal) =>
-          sqlLanes(execute, sqlDef.table, sqlDef, {}, request, signal),
-        getOptions: (field, search, signal) =>
-          sqlOptions(execute, sqlDef.table, sqlDef, {}, field, search, signal),
-      });
-      const { token } = await signAnonymousToken();
-      const dataApi = createDataApiClient(token);
-      const api = createGridSource(apiDef, {
-        getRows: (request, signal) =>
-          dataApiRows(dataApi, "orders_grid", apiDef, request, signal),
-        getRow: (key, signal) =>
-          dataApiRow(dataApi, "orders_grid", apiDef, key, signal),
-        getOptions: (field, search, signal) =>
-          dataApiOptions(
-            dataApi,
-            "orders_grid",
-            apiDef,
-            {},
-            field,
-            search,
-            signal,
-          ),
-        getLanes: (request, signal) =>
-          dataApiLanes(
-            dataApi,
-            "orders_grid",
-            apiDef,
-            ORDERS_LANES,
-            request,
-            signal,
-          ),
+        getRows: (request) => readRows(sqlDef, request),
+        getRow: (key) => drizzleRow(db, orders, sqlDef, key),
+        getLanes: (request) => drizzleLanes(db, orders, sqlDef, request),
+        getOptions: (field, search) =>
+          drizzleOptions(db, orders, sqlDef, field, search),
       });
       const signal = new AbortController().signal;
       const readLanes = (source: DataSource, query: QueryState) =>
@@ -226,20 +161,11 @@ describe("the board's lane rows", () => {
             })),
           ),
         ]);
-      const ids = (pages: LaneAnswer[]) =>
-        pages.map((page) => ({
-          lane: page.lane,
-          ids: page.rows.map((row) => row.id),
-          more: page.nextCursor !== null,
-        }));
       for (const query of queries) {
         calls.length = 0;
         const [viaSql, sqlLanes] = await readLanes(sql, query);
         expect(calls).toHaveLength(1 + lanes.length);
-        const [viaApi, apiLanes] = await readLanes(api, query);
         expect(viaSql).toEqual(sqlLanes);
-        expect(viaApi).toEqual(apiLanes);
-        expect(ids(viaApi)).toEqual(ids(viaSql));
         expect(viaSql.some((page) => page.rows.length > 0)).toBe(true);
       }
     },
@@ -248,13 +174,7 @@ describe("the board's lane rows", () => {
 
   test("the lane rows statement reads each lane through an index and never scans the table", async () => {
     calls.length = 0;
-    await sqlLanes(
-      execute,
-      OPEN.table,
-      OPEN,
-      {},
-      { ...queries[0], lanes, limit: 51 },
-    );
+    await drizzleLanes(db, orders, OPEN, { ...queries[0], lanes, limit: 51 });
     const [sql] = calls;
     const { rows } = await client.query<{ "QUERY PLAN": string }>(
       `EXPLAIN ${sql.text}`,
@@ -267,12 +187,12 @@ describe("the board's lane rows", () => {
 });
 
 describe("the plain migrations", () => {
-  test("a two-word search reads the customer name's trigram index and never scans the whole table, through the SQL source and the orders view", async () => {
+  test("a two-word search reads the customer name's trigram index and never scans the whole table, through the Drizzle reads and the orders view", async () => {
     const counted: SqlQuery[] = [];
     for (const search of ["zanele mokoena", "zanele 1042"]) {
       calls.length = 0;
       toCount(
-        await sqlRows(execute, OPEN.table, OPEN, {
+        await readRows(OPEN, {
           ...BASE,
           search,
           limit: 0,
@@ -299,47 +219,19 @@ describe("the plain migrations", () => {
     }
   });
 
-  test("a search for an order number finds that order through the SQL source and the Data API", async () => {
+  test("a search for an order number finds that order through the Drizzle reads", async () => {
     const { rows } = await client.query<{ id: string; order_number: string }>(
       "SELECT id, order_number::text FROM orders ORDER BY created_at DESC LIMIT 1",
     );
     const [order] = rows;
     const query: QueryState = { ...BASE, search: order.order_number };
     const viaSql = toRowsPage(
-      await sqlRows(execute, OPEN.table, OPEN, {
+      await readRows(OPEN, {
         ...query,
         limit: 50,
       }),
     );
     expect(viaSql.rows.map((row) => row.id)).toContain(order.id);
-    const { token } = await signAnonymousToken();
-    const dataApi = createDataApiClient(token);
-    const viaApi = await createGridSource(ORDERS_GRID_DEF, {
-      getRows: (request, signal) =>
-        dataApiRows(dataApi, "orders_grid", ORDERS_GRID_DEF, request, signal),
-      getRow: (key, signal) =>
-        dataApiRow(dataApi, "orders_grid", ORDERS_GRID_DEF, key, signal),
-      getOptions: (field, search, signal) =>
-        dataApiOptions(
-          dataApi,
-          "orders_grid",
-          ORDERS_GRID_DEF,
-          {},
-          field,
-          search,
-          signal,
-        ),
-      getLanes: (request, signal) =>
-        dataApiLanes(
-          dataApi,
-          "orders_grid",
-          ORDERS_GRID_DEF,
-          ORDERS_LANES,
-          request,
-          signal,
-        ),
-    }).listRows(query, 50, new AbortController().signal);
-    expect(viaApi.rows.map((row) => row.id)).toContain(order.id);
   });
 });
 
@@ -361,7 +253,7 @@ describe("reads the demo route answers", () => {
             sort: [{ field, direction }],
           };
           const whole = toRowsPage(
-            await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+            await readRows(ORDERS_GRID_DEF, {
               ...query,
               limit: 150,
             }),
@@ -370,12 +262,7 @@ describe("reads the demo route answers", () => {
           let cursor: string | null = null;
           for (let page = 0; page < 3; page++) {
             const result = toRowsPage(
-              await sqlRows(
-                execute,
-                ORDERS_SERVER_DEF.table,
-                ORDERS_SERVER_DEF,
-                { ...query, cursor, limit: 50 },
-              ),
+              await readRows(ORDERS_GRID_DEF, { ...query, cursor, limit: 50 }),
             );
             paged.push(...result.rows.map((row) => String(row.id)));
             cursor = result.nextCursor;
@@ -399,7 +286,7 @@ describe("reads the demo route answers", () => {
         filters: [anyOf("status_code", "paid")],
       };
       const page = toRowsPage(
-        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+        await readRows(ORDERS_GRID_DEF, {
           ...query,
           limit: 50,
         }),
@@ -408,7 +295,7 @@ describe("reads the demo route answers", () => {
       expect(page.rows.every((row) => row.status_code === "paid")).toBe(true);
       expect(stamps).toEqual([...stamps].sort().reverse());
       const count = toCount(
-        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+        await readRows(ORDERS_GRID_DEF, {
           ...query,
           limit: 0,
           includeCount: true,
@@ -431,7 +318,7 @@ describe("reads the demo route answers", () => {
         sort: [{ field: "total", direction: "desc" }],
       };
       const page = toRowsPage(
-        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+        await readRows(ORDERS_GRID_DEF, {
           ...query,
           limit: 20,
         }),
@@ -452,7 +339,7 @@ describe("reads the demo route answers", () => {
         "?sort=item_count.asc",
         "/count?f.note.contains=gift",
       ]) {
-        expect([path, (await get(ORDERS_SERVER_DEF, path)).ok]).toEqual([
+        expect([path, (await get(ORDERS_GRID_DEF, path)).ok]).toEqual([
           path,
           true,
         ]);
@@ -472,7 +359,7 @@ describe("reads the demo route answers", () => {
         "/count?f.status_code.in=failed",
         "/groups?group=status_code&f.status_code.in=failed",
       ]) {
-        expect([path, (await get(ORDERS_SERVER_DEF, path)).ok]).toEqual([
+        expect([path, (await get(ORDERS_GRID_DEF, path)).ok]).toEqual([
           path,
           true,
         ]);
@@ -495,7 +382,7 @@ describe("summaries run live", () => {
         ],
       };
       const count = toCount(
-        await sqlRows(execute, OPEN.table, OPEN, {
+        await readRows(OPEN, {
           ...query,
           limit: 0,
           includeCount: true,
@@ -505,7 +392,7 @@ describe("summaries run live", () => {
         await countSql("channel = 'phone' OR note IS NOT NULL"),
       );
       const page = toRowsPage(
-        await sqlRows(execute, OPEN.table, OPEN, {
+        await readRows(OPEN, {
           ...query,
           limit: 30,
         }),
@@ -520,7 +407,7 @@ describe("summaries run live", () => {
         sort: [{ field: "total", direction: "asc" }],
       };
       const exact = toCount(
-        await sqlRows(execute, OPEN.table, OPEN, {
+        await readRows(OPEN, {
           ...searched,
           limit: 0,
           includeCount: true,
@@ -543,7 +430,7 @@ describe("summaries run live", () => {
         filters: [anyOf("channel", "phone")],
       };
       const totals = toTotals(
-        await sqlRows(execute, OPEN.table, OPEN, {
+        await readRows(OPEN, {
           ...query,
           limit: 0,
           includeTotals: true,
@@ -583,7 +470,7 @@ describe("summaries run live", () => {
         group: ["status_code", "channel"],
       };
       const grouped = toGroupLevel(
-        await sqlRows(execute, OPEN.table, OPEN, {
+        await readRows(OPEN, {
           ...query,
           limit: 0,
         }),
@@ -598,7 +485,7 @@ describe("summaries run live", () => {
       const pairs: (string | number)[][] = [];
       for (const group of grouped.groups) {
         const children = toGroupLevel(
-          await sqlRows(execute, OPEN.table, OPEN, {
+          await readRows(OPEN, {
             ...getGroupQuery(OPEN, query, [group.value]),
             group: ["channel"],
             limit: 0,
@@ -619,7 +506,7 @@ describe("summaries run live", () => {
         live.rows.map((row) => [row.status, row.channel, row.count]).sort(),
       );
       const byAssignee = toGroupLevel(
-        await sqlRows(execute, OPEN.table, OPEN, {
+        await readRows(OPEN, {
           ...BASE,
           filters: [anyOf("status_code", "failed")],
           group: ["assignee"],
@@ -629,42 +516,6 @@ describe("summaries run live", () => {
       expect(byAssignee.groups.map((group) => group.value)).toContain(
         BLANK_GROUP,
       );
-    },
-    SLOW,
-  );
-
-  test(
-    "the Data API's groups equal the SQL source's, one level and two, the cut of a many-valued lookup field included",
-    async () => {
-      const { token } = await signAnonymousToken();
-      const dataApi = createDataApiClient(token);
-      const cases: QueryState[] = [
-        { ...BASE, group: ["status_code"] },
-        { ...BASE, group: ["region"], filters: [anyOf("channel", "web")] },
-        { ...BASE, group: ["customer_id"] },
-        { ...BASE, group: ["status_code", "region"] },
-        {
-          ...BASE,
-          group: ["assignee", "customer_id"],
-          filters: [anyOf("status_code", "failed")],
-        },
-      ];
-      for (const query of cases) {
-        const [fromApi, fromSql] = await Promise.all([
-          dataApiRows(
-            dataApi,
-            "orders_grid",
-            ORDERS_GRID_DEF,
-            { ...query, limit: 0 },
-            new AbortController().signal,
-          ).then(toGroupLevel),
-          sqlRows(execute, OPEN.table, OPEN, {
-            ...query,
-            limit: 0,
-          }).then(toGroupLevel),
-        ]);
-        expect([query.group, fromApi]).toEqual([query.group, fromSql]);
-      }
     },
     SLOW,
   );

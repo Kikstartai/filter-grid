@@ -1,47 +1,40 @@
+import { readFileSync } from "node:fs";
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 import {
   createGridSource,
+  DEFAULT_EDIT_LIMIT,
+  normalizeCellEdits,
   type DataSource,
-  type GridFunctions,
 } from "@kikstart/filter-grid";
+import {
+  drizzleLanes,
+  drizzleOptions,
+  drizzlePaginate,
+  drizzleRow,
+} from "@kikstart/filter-grid-drizzle/pg";
 import {
   CONFORMANCE_CASES,
   CONFORMANCE_DEF,
-  CONFORMANCE_EDITABLE,
   CONFORMANCE_GROUP_CASES,
   CONFORMANCE_GROUP_DEF,
   CONFORMANCE_TIME_ZONE,
-  isWriteCase,
-  type ConformanceCase,
   resolveConformanceResult,
   runConformanceCase,
 } from "../src/lib/grid-conformance";
+import { toGridError } from "../src/lib/database-problem";
+import { callEditFunction, callMoveFunction } from "../src/lib/db/grid-writes";
+import type { GridDb } from "../src/lib/db/drizzle";
+import { createDemoPool } from "../src/lib/db/pool";
 import {
-  dataApiMoveRow,
-  dataApiSaveEdits,
-  type PostgrestClient,
-  type PostgrestResponse,
-} from "../src/lib/grid-postgrest";
-import {
-  printEditFunctionSql,
-  printMoveFunctionSql,
-  sqlLanes,
-  sqlMoveRow,
-  sqlOptions,
-  sqlRow,
-  sqlRows,
-  sqlSaveEdits,
-  type SqlExecutor,
-  type SqlGridDef,
-} from "../src/lib/grid-sql";
-
-import { conformance } from "../src/lib/db/schema";
-import { drizzlePaginate } from "@kikstart/filter-grid-drizzle/pg";
-import { createPgExecutor } from "../src/lib/pg";
-import { createDemoPool } from "../src/lib/pg-executor";
+  conformance,
+  conformanceGroups,
+  conformanceTransitions,
+} from "../src/lib/db/schema";
 import {
   buildConformanceGroupInsert,
   CONFORMANCE_COLUMNS,
@@ -50,206 +43,115 @@ import {
   listTransitionInserts,
 } from "./conformance-rows";
 
-const TABLE = "fg_conformance";
-const TRANSITIONS = "fg_conformance_transitions";
-const GROUP_RELATION = "fg_conformance_groups";
-const MOVE_FUNCTION = "fg_conformance_move";
-const EDIT_FUNCTION = "fg_conformance_edit";
-
-const DEF: SqlGridDef = {
-  ...CONFORMANCE_DEF,
-  table: TABLE,
-};
-
-const TRANSITION_COLUMNS = {
-  table: TRANSITIONS,
-  from: "from_status",
-  to: "to_status",
-};
-
-const LANES = { transitions: TRANSITION_COLUMNS };
+const FUNCTIONS = new URL("./conformance-functions.sql", import.meta.url);
 
 let pool: Pool;
-let execute: SqlExecutor;
+let client: PoolClient;
 let source: DataSource;
-let viaFunctions: DataSource;
 let grouped: DataSource;
-let viaDrizzle: DataSource;
 
-// The generated functions answer as PostgREST would call them: the argument as one jsonb, a raised refusal as its code with its params as JSON in the detail.
-function createFunctionClient(): PostgrestClient {
-  const select = (fn: string) =>
-    fn === MOVE_FUNCTION
-      ? `SELECT coalesce(jsonb_agg(to_jsonb(f)), '[]'::jsonb) AS answer FROM pg_temp.${fn}($1::jsonb) f`
-      : `SELECT pg_temp.${fn}($1::jsonb) AS answer`;
-  return {
-    from: () => {
-      throw new Error("the functions' client only calls functions");
-    },
-    rpc: async (fn, args) => {
-      const [argument] = Object.values(args ?? {});
-      try {
-        const [row] = await execute<{ answer: unknown }>({
-          text: select(fn),
-          values: [JSON.stringify(argument)],
-        });
-        return { data: row.answer, error: null };
-      } catch (error) {
-        const { code, message, detail } = error as {
-          code?: string;
-          message: string;
-          detail?: string;
-        };
-        const failed: PostgrestResponse<unknown> = {
-          data: null,
-          error: { code, message, details: detail ?? null, hint: null },
-        };
-        return failed;
-      }
-    },
-  };
-}
-
-async function createTemporaryFunction(sql: string): Promise<void> {
-  await execute({ text: "SET search_path = pg_temp, public", values: [] });
-  await execute({ text: sql.slice(0, sql.indexOf("REVOKE")), values: [] });
-  await execute({ text: "RESET search_path", values: [] });
-}
-
-// The tables and the functions live only for the run, in the session's own temporary schema, so nothing outlives the test.
-beforeAll(async () => {
-  pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  pool.options.max = 1;
-  pool.options.idleTimeoutMillis = 0;
-  execute = createPgExecutor(pool);
-  await execute({
-    text: `CREATE TEMPORARY TABLE ${TABLE} (${CONFORMANCE_COLUMNS.join(", ")})`,
-    values: [],
-  });
-  await execute({
-    text: `CREATE TEMPORARY TABLE ${TRANSITIONS} (from_status text, to_status text)`,
-    values: [],
-  });
-  await execute({
-    text: `CREATE TEMPORARY TABLE ${GROUP_RELATION} (${CONFORMANCE_GROUP_COLUMNS.join(", ")})`,
-    values: [],
-  });
-  for (const insert of [
-    ...listConformanceInserts(TABLE),
-    ...listTransitionInserts(TRANSITIONS),
-    buildConformanceGroupInsert(GROUP_RELATION),
-  ]) {
-    await execute(insert);
+async function rethrow<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    throw toGridError(error);
   }
-  const written = {
-    returns: TABLE,
-    schema: "pg_temp",
-    transitions: TRANSITION_COLUMNS,
-    roles: [],
-  };
-  await createTemporaryFunction(
-    printMoveFunctionSql(DEF, { ...written, name: MOVE_FUNCTION }),
-  );
-  await createTemporaryFunction(
-    printEditFunctionSql(DEF, {
-      ...written,
-      name: EDIT_FUNCTION,
-      fields: CONFORMANCE_EDITABLE,
-    }),
-  );
-  const functions: GridFunctions = {
-    getRows: (request, signal) =>
-      sqlRows(execute, TABLE, CONFORMANCE_DEF, request, signal),
-    getRow: (key, signal) =>
-      sqlRow(execute, TABLE, CONFORMANCE_DEF, key, signal),
-    getLanes: (request, signal) =>
-      sqlLanes(execute, TABLE, CONFORMANCE_DEF, LANES, request, signal),
-    getOptions: (field, search, signal) =>
-      sqlOptions(execute, TABLE, CONFORMANCE_DEF, {}, field, search, signal),
-    saveEdits: (edits) =>
-      sqlSaveEdits(execute, TABLE, CONFORMANCE_DEF, edits, {
-        fields: CONFORMANCE_EDITABLE,
-        transitions: TRANSITION_COLUMNS,
-      }),
-    moveRow: (intent) =>
-      sqlMoveRow(execute, TABLE, CONFORMANCE_DEF, intent, {
-        transitions: TRANSITION_COLUMNS,
-      }),
-  };
-  source = createGridSource(DEF, functions, {
-    timeZone: CONFORMANCE_TIME_ZONE,
-  });
-  const db = drizzle({ client: pool });
-  viaDrizzle = createGridSource(
-    DEF,
+}
+
+function createConformanceSource(db: GridDb): DataSource {
+  return createGridSource(
+    CONFORMANCE_DEF,
     {
-      ...functions,
       getRows: (request) =>
         drizzlePaginate(db, conformance, CONFORMANCE_DEF, request),
-    },
-    { timeZone: CONFORMANCE_TIME_ZONE },
-  );
-  const called = createFunctionClient();
-  viaFunctions = createGridSource(
-    DEF,
-    {
-      ...functions,
+      getRow: (key) => drizzleRow(db, conformance, CONFORMANCE_DEF, key),
+      getLanes: async (request) => {
+        const answer = await drizzleLanes(
+          db,
+          conformance,
+          CONFORMANCE_DEF,
+          request,
+        );
+        if (!request.includeTransitions) {
+          return answer;
+        }
+        const moves = await db.select().from(conformanceTransitions);
+        return {
+          ...answer,
+          transitions: moves.map(({ from, to }): [string, string] => [
+            from,
+            to,
+          ]),
+        };
+      },
+      getOptions: (field, search) =>
+        drizzleOptions(db, conformance, CONFORMANCE_DEF, field, search),
+      saveEdits: async (given) => {
+        const edits = normalizeCellEdits(CONFORMANCE_DEF, given, {
+          editLimit: DEFAULT_EDIT_LIMIT,
+        });
+        return edits.length === 0
+          ? { saved: true, rows: [] }
+          : rethrow(
+              callEditFunction(db, sql`pg_temp.fg_conformance_edit`, edits),
+            );
+      },
       moveRow: (intent) =>
-        dataApiMoveRow(called, MOVE_FUNCTION, CONFORMANCE_DEF, intent),
-      saveEdits: (edits) =>
-        dataApiSaveEdits(called, EDIT_FUNCTION, CONFORMANCE_DEF, edits),
+        rethrow(
+          callMoveFunction(db, sql`pg_temp.fg_conformance_move`, intent.writes),
+        ),
     },
     { timeZone: CONFORMANCE_TIME_ZONE },
   );
-  const groupDef: SqlGridDef = {
-    ...CONFORMANCE_GROUP_DEF,
-    table: GROUP_RELATION,
-  };
-  grouped = createGridSource(groupDef, {
-    getRows: (request, signal) =>
-      sqlRows(execute, GROUP_RELATION, CONFORMANCE_GROUP_DEF, request, signal),
-    getRow: (key, signal) =>
-      sqlRow(execute, GROUP_RELATION, CONFORMANCE_GROUP_DEF, key, signal),
-    getOptions: (field, search, signal) =>
-      sqlOptions(
-        execute,
-        GROUP_RELATION,
+}
+
+// The tables and the functions live only for the run, in the session's own temporary schema, on one connection, so nothing outlives the test.
+beforeAll(async () => {
+  pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
+  client = await pool.connect();
+  await client.query(
+    `CREATE TEMPORARY TABLE fg_conformance (${CONFORMANCE_COLUMNS.join(", ")})`,
+  );
+  await client.query(
+    "CREATE TEMPORARY TABLE fg_conformance_transitions (from_status text, to_status text)",
+  );
+  await client.query(
+    `CREATE TEMPORARY TABLE fg_conformance_groups (${CONFORMANCE_GROUP_COLUMNS.join(", ")})`,
+  );
+  for (const insert of [
+    ...listConformanceInserts("fg_conformance"),
+    ...listTransitionInserts("fg_conformance_transitions"),
+    buildConformanceGroupInsert("fg_conformance_groups"),
+  ]) {
+    await client.query(insert.text, insert.values);
+  }
+  await client.query("SET search_path = pg_temp, public");
+  await client.query(readFileSync(FUNCTIONS, "utf8"));
+  await client.query("RESET search_path");
+  const db = drizzle({ client });
+  source = createConformanceSource(db);
+  grouped = createGridSource(CONFORMANCE_GROUP_DEF, {
+    getRows: (request) =>
+      drizzlePaginate(db, conformanceGroups, CONFORMANCE_GROUP_DEF, request),
+    getRow: (key) =>
+      drizzleRow(db, conformanceGroups, CONFORMANCE_GROUP_DEF, key),
+    getOptions: (field, search) =>
+      drizzleOptions(
+        db,
+        conformanceGroups,
         CONFORMANCE_GROUP_DEF,
-        {},
         field,
         search,
-        signal,
       ),
   });
 }, 60_000);
 
 afterAll(async () => {
+  client.release();
   await pool.end();
 });
 
-// A rows case reads pages, a group level, the count and the totals, with no lane, option, single row or write.
-function isRowsCase(item: ConformanceCase): boolean {
-  return (
-    !isWriteCase(item) &&
-    !item.options &&
-    !item.row &&
-    item.key === undefined &&
-    !item.laneCounts &&
-    !item.laneRows
-  );
-}
-
-describe("the Drizzle path conforms on rows and groups", () => {
-  for (const item of CONFORMANCE_CASES.filter(isRowsCase)) {
-    test(item.name, async () => {
-      expect(await runConformanceCase(viaDrizzle, item)).toEqual(
-        resolveConformanceResult(item),
-      );
-    });
-  }
-});
-
-describe("the SQL source conforms", () => {
+describe("the Drizzle path conforms", () => {
   for (const item of CONFORMANCE_CASES) {
     test(item.name, async () => {
       expect(await runConformanceCase(source, item)).toEqual(
@@ -259,18 +161,7 @@ describe("the SQL source conforms", () => {
   }
 });
 
-// The PostgREST source writes through the functions the SQL package prints, so its write cases run here, through that source, on the same table, read back through the SQL source.
-describe("the PostgREST source's generated functions conform", () => {
-  for (const item of CONFORMANCE_CASES.filter(isWriteCase)) {
-    test(item.name, async () => {
-      expect(await runConformanceCase(viaFunctions, item)).toEqual(
-        resolveConformanceResult(item),
-      );
-    });
-  }
-});
-
-describe("the SQL source keeps the same groups past the limit", () => {
+describe("the Drizzle path keeps the same groups past the limit", () => {
   for (const item of CONFORMANCE_GROUP_CASES) {
     test(item.name, async () => {
       expect(await runConformanceCase(grouped, item)).toEqual(

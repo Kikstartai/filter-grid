@@ -2,19 +2,21 @@ import {
   decodeQuery,
   toLiteralQuery,
   toProblem,
+  type BaseGridDef,
   type Problem,
 } from "@kikstart/filter-grid";
 import {
-  sqlRows,
-  type SqlExecutor,
-  type SqlGridDef,
-} from "../src/lib/grid-sql";
+  drizzlePaginate,
+  type GridDatabase,
+} from "@kikstart/filter-grid-drizzle/pg";
+import type { PgTable } from "drizzle-orm/pg-core";
 
 export type GridCall = { ok: true; value: unknown } | ({ ok: false } & Problem);
 
 export async function callGrid(
-  def: SqlGridDef,
-  execute: SqlExecutor,
+  db: GridDatabase,
+  table: PgTable,
+  def: BaseGridDef,
   path: string,
   timeZone?: string,
 ): Promise<GridCall> {
@@ -24,28 +26,21 @@ export async function callGrid(
   const query = timeZone
     ? toLiteralQuery(def, decoded, new Date(), timeZone)
     : decoded;
-  const signal = new AbortController().signal;
-  const calls: Record<string, () => Promise<unknown> | unknown> = {
+  const calls: Record<string, () => Promise<unknown>> = {
     "": () =>
-      sqlRows(
-        execute,
-        def.table,
-        def,
-        { ...query, limit: Number(params.get("limit") ?? 50) },
-        signal,
-      ),
+      drizzlePaginate(db, table, def, {
+        ...query,
+        limit: Number(params.get("limit") ?? 50),
+      }),
     "/count": async () =>
       (
-        await sqlRows(
-          execute,
-          def.table,
-          def,
-          { ...query, limit: 0, includeCount: true },
-          signal,
-        )
+        await drizzlePaginate(db, table, def, {
+          ...query,
+          limit: 0,
+          includeCount: true,
+        })
       ).count,
-    "/groups": () =>
-      sqlRows(execute, def.table, def, { ...query, limit: 0 }, signal),
+    "/groups": () => drizzlePaginate(db, table, def, { ...query, limit: 0 }),
   };
   const run = calls[name];
   if (!run) {

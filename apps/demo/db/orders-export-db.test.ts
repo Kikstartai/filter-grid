@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
+import { drizzle } from "drizzle-orm/node-postgres";
 
 import {
   CSV_BOM,
@@ -9,19 +10,26 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
-import { sqlRows, type SqlExecutor, type SqlQuery } from "../src/lib/grid-sql";
+import { drizzlePaginate } from "@kikstart/filter-grid-drizzle/pg";
 
-import { answerOrdersExport } from "../src/core/orders/orders-export-server";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import { executeReaderSql } from "../src/lib/pg-executor";
+import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
+import { createDemoPool } from "../src/lib/db/pool";
+import { orders } from "../src/lib/db/schema";
 
-const calls: SqlQuery[] = [];
-const execute: SqlExecutor = (sql, signal) => {
-  calls.push(sql);
-  return executeReaderSql(sql, signal);
-};
+const calls: string[] = [];
+const reader = drizzle({
+  client: createDemoPool(
+    process.env.FILTER_GRID_DATABASE_URL,
+    30_000,
+    "grid_reader",
+  ),
+  logger: { logQuery: (text) => calls.push(text) },
+});
+mock.module("../src/lib/db/drizzle", () => ({ getReaderDb: () => reader }));
+const { answerOrdersExport } =
+  await import("../src/core/orders/orders-export-server");
 const signal = new AbortController().signal;
-const BASE = defaultQuery(ORDERS_SERVER_DEF);
+const BASE = defaultQuery(ORDERS_GRID_DEF);
 const COLUMNS = [
   "total",
   "item_count",
@@ -36,11 +44,10 @@ function anyOf(field: string, ...values: string[]): Filter {
 }
 
 async function getExport(query: QueryState, columns: string[]) {
-  const params = encodeQuery(ORDERS_SERVER_DEF, query);
+  const params = encodeQuery(ORDERS_GRID_DEF, query);
   params.set("columns", columns.join(","));
   return answerOrdersExport(
     new Request(`http://demo.test/api/orders/export?${params}`),
-    execute,
   );
 }
 
@@ -66,7 +73,7 @@ async function readMemoryExport(
     },
   });
   try {
-    await createMemorySource(ORDERS_SERVER_DEF, rows).export(
+    await createMemorySource(ORDERS_GRID_DEF, rows).export(
       { ...query, columns, fileName: "orders.csv" },
       signal,
     );
@@ -89,13 +96,10 @@ describe("GET /api/orders/export", () => {
         anyOf("channel", "phone", "api"),
       ],
     };
-    const held = await sqlRows(
-      execute,
-      ORDERS_SERVER_DEF.table,
-      ORDERS_SERVER_DEF,
-      { ...wider, limit: 1000 },
-      signal,
-    );
+    const held = await drizzlePaginate(reader, orders, ORDERS_GRID_DEF, {
+      ...wider,
+      limit: 1000,
+    });
     const rows = "rows" in held ? held.rows : [];
     expect(rows.length).toBeGreaterThan(0);
     const small: QueryState = {

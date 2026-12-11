@@ -3,7 +3,10 @@ import {
   CONFORMANCE_ROWS,
   CONFORMANCE_TRANSITIONS,
 } from "../src/lib/grid-conformance";
-import type { SqlQuery } from "../src/lib/grid-sql";
+export interface SqlQuery {
+  text: string;
+  values: unknown[];
+}
 
 export const CONFORMANCE_COLUMNS = [
   "id bigint PRIMARY KEY",

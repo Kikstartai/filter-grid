@@ -1,16 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
-import { SourceError, type CellEdit } from "@kikstart/filter-grid";
-import {
-  sqlSaveEdits,
-  type SqlExecutor,
-  type SqlQuery,
-} from "../src/lib/grid-sql";
-
-import { ORDERS_EDITABLE_FIELDS } from "../src/core/orders/orders-grid-def";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import { ORDERS_TRANSITIONS } from "../src/core/orders/orders-tables";
+import { SourceError } from "@kikstart/filter-grid";
 
 const SLOW = 60_000;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
@@ -49,9 +40,6 @@ async function readAnswer(run: () => Promise<unknown>): Promise<unknown> {
   }
 }
 
-const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
-  (await client.query(sql.text, sql.values)).rows as T[];
-
 async function callFunction(edits: unknown): Promise<unknown> {
   const { rows } = await client.query<{ answer: unknown }>(
     `SELECT ${"edit_orders"}($1::jsonb) AS answer`,
@@ -78,7 +66,7 @@ afterAll(async () => {
 // Every save runs inside a transaction that is rolled back, so the shared orders are never written.
 describe("the orders' edit function", () => {
   test(
-    "it answers every save as the SQL source does, and only its owner may call it",
+    "it refuses a bad list whole, names each failed cell, saves a good list, and only grid_writer may call it",
     async () => {
       const [first, second] = await listFirst();
       const saves: unknown[] = [
@@ -116,27 +104,10 @@ describe("the orders' edit function", () => {
           },
         ],
       ];
-      const bySource: unknown[] = [];
       const byFunction: unknown[] = [];
       await client.query("BEGIN");
       try {
         for (const edits of saves) {
-          bySource.push(
-            withoutRows(
-              await readAnswer(async () =>
-                sqlSaveEdits(
-                  execute,
-                  ORDERS_SERVER_DEF.table,
-                  ORDERS_SERVER_DEF,
-                  edits as CellEdit[],
-                  {
-                    fields: ORDERS_EDITABLE_FIELDS,
-                    transitions: ORDERS_TRANSITIONS,
-                  },
-                ),
-              ),
-            ),
-          );
           byFunction.push(
             withoutRows(await readAnswer(() => callFunction(edits))),
           );
@@ -148,16 +119,20 @@ describe("the orders' edit function", () => {
         expect(refused).toMatchObject({
           code: `permission denied for function ${"edit_orders"}`,
         });
+        const allowed = await readAnswer(async () => {
+          await client.query("SET LOCAL ROLE grid_writer");
+          return callFunction([]);
+        });
+        expect(allowed).toEqual({ saved: true, rows: [] });
       } finally {
         await client.query("ROLLBACK");
       }
-      expect(byFunction).toEqual(bySource);
-      expect(bySource.slice(0, 2)).toEqual([
+      expect(byFunction.slice(0, 2)).toEqual([
         { code: "invalid_value", params: { field: "edits" } },
         { code: "invalid_value", params: { field: "id" } },
       ]);
       expect(
-        (bySource[2] as { failures: { code: string }[] }).failures.map(
+        (byFunction[2] as { failures: { code: string }[] }).failures.map(
           (failure) => failure.code,
         ),
       ).toEqual([
@@ -167,7 +142,10 @@ describe("the orders' edit function", () => {
         "unknown_row",
         "conflict",
       ]);
-      expect(bySource[3]).toEqual({ saved: true, ids: [first.id, second.id] });
+      expect(byFunction[3]).toEqual({
+        saved: true,
+        ids: [first.id, second.id],
+      });
     },
     SLOW,
   );

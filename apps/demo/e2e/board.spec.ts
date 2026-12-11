@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { executeSql } from "../src/lib/pg-executor";
+import { createDemoPool } from "../src/lib/db/pool";
 import { center, dragTo, expect, open, test } from "./fixtures";
 
 const BOARD = "/orders?view-type=board&f.channel.in=phone";
@@ -156,13 +156,16 @@ test("journey 7: the view type switch reads every lane's first page in one reque
   const lanes: string[] = [];
   const pages: string[] = [];
   page.on("request", (request) => {
-    const url = decodeURIComponent(request.url());
-    if (url.includes("/order_statuses?") && url.includes("rows:orders_grid")) {
-      lanes.push(url);
+    const url = new URL(request.url());
+    if (url.pathname === "/api/orders/lanes") {
+      lanes.push(url.search);
     }
     // The toolbar's count (limit=0) waits for the table's rows, not the scroll, so it may land at any point here.
-    if (url.includes("/orders_grid?") && /[?&]limit=[1-9]/.test(url)) {
-      pages.push(url);
+    if (
+      url.pathname === "/api/orders/rows" &&
+      url.searchParams.get("limit") !== "0"
+    ) {
+      pages.push(decodeURIComponent(url.search));
     }
   });
   await open(page, "/orders?f.channel.in=phone");
@@ -184,7 +187,7 @@ test("journey 7: the view type switch reads every lane's first page in one reque
     .toBeGreaterThan(0);
   expect(lanes).toHaveLength(1);
   expect(pages).toHaveLength(1);
-  expect(pages[0]).toContain('status_code.in.("pending")');
+  expect(pages[0]).toContain("f.status_code.in=pending");
   await expect.poll(() => cards.count()).toBeGreaterThan(first);
 });
 
@@ -219,10 +222,12 @@ test("journey 4: the view type switch opens the board, and a card dragged to ano
 });
 
 async function restoreStatus(id: string, status: string) {
-  await executeSql({
-    text: "UPDATE orders SET status_code = $2 WHERE id = $1",
-    values: [id, status],
-  });
+  const pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
+  await pool.query("UPDATE orders SET status_code = $2 WHERE id = $1", [
+    id,
+    status,
+  ]);
+  await pool.end();
 }
 
 async function dragFrom(

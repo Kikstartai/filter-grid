@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 
 import {
   createGridSource,
+  defaultQuery,
   BUILT_IN_PERIODS,
   FILTER_MAX,
   getField,
@@ -28,65 +29,60 @@ import {
 } from "../src/lib/grid-conformance";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 import {
-  sqlLanes,
-  sqlOptions,
-  sqlRow,
-  sqlRows,
-  type SqlExecutor,
-  type SqlGridDef,
-} from "../src/lib/grid-sql";
+  drizzleLanes,
+  drizzleOptions,
+  drizzlePaginate,
+  drizzleRow,
+} from "@kikstart/filter-grid-drizzle/pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { PoolClient } from "pg";
 
-import { createPgExecutor } from "../src/lib/pg";
-import { createDemoPool } from "../src/lib/pg-executor";
+import { createDemoPool } from "../src/lib/db/pool";
+import { conformance } from "../src/lib/db/schema";
 import {
   CONFORMANCE_COLUMNS,
   listConformanceInserts,
 } from "./conformance-rows";
 
-const TABLE = "fg_cross_source";
+const TABLE = "fg_conformance";
 const PAGE_SIZE = 3;
 const NUM_RUNS = Number(process.env.FC_RUNS) || 50;
 const SEED = Number(process.env.FC_SEED) || 20261207;
 
-const DEF: SqlGridDef = { ...CONFORMANCE_DEF, table: TABLE };
-
-// The rows are read as the SQL source reads them, so the two sources start from the same values.
-const READ_ALL = `SELECT id::float8 AS id, name, note, status, tag, qty::float8 AS qty, amount::float8 AS amount, to_char(day, 'YYYY-MM-DD') AS day, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at, labels, ref, weight::float8 AS weight, rank::float8 AS rank FROM ${TABLE}`;
+const DEF = CONFORMANCE_DEF;
 
 let pool: Pool;
-let execute: SqlExecutor;
+let client: PoolClient;
 let sql: DataSource;
 let memory: DataSource;
 let statements = 0;
 
+// The temporary table lives on one connection, so every statement runs on the client held here.
 beforeAll(async () => {
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  pool.options.max = 1;
-  pool.options.idleTimeoutMillis = 0;
-  const executor = createPgExecutor(pool);
-  execute = (query, signal) => {
-    statements++;
-    return executor(query, signal);
-  };
-  await execute({
-    text: `CREATE TEMPORARY TABLE ${TABLE} (${CONFORMANCE_COLUMNS.join(", ")})`,
-    values: [],
-  });
+  client = await pool.connect();
+  await client.query(
+    `CREATE TEMPORARY TABLE ${TABLE} (${CONFORMANCE_COLUMNS.join(", ")})`,
+  );
   for (const insert of listConformanceInserts(TABLE)) {
-    await execute(insert);
+    await client.query(insert.text, insert.values);
   }
-  const rows = await execute<GridRow>({ text: READ_ALL, values: [] });
+  const db = drizzle({
+    client,
+    logger: { logQuery: () => void statements++ },
+  });
+  const rows = (await drizzlePaginate(db, conformance, DEF, {
+    ...defaultQuery(DEF),
+    limit: 1000,
+  }).then((answer) => ("rows" in answer ? answer.rows : []))) as GridRow[];
   sql = createGridSource(
     DEF,
     {
-      getRows: (request, signal) =>
-        sqlRows(execute, TABLE, CONFORMANCE_DEF, request, signal),
-      getRow: (key, signal) =>
-        sqlRow(execute, TABLE, CONFORMANCE_DEF, key, signal),
-      getLanes: (request, signal) =>
-        sqlLanes(execute, TABLE, CONFORMANCE_DEF, {}, request, signal),
-      getOptions: (field, search, signal) =>
-        sqlOptions(execute, TABLE, CONFORMANCE_DEF, {}, field, search, signal),
+      getRows: (request) => drizzlePaginate(db, conformance, DEF, request),
+      getRow: (key) => drizzleRow(db, conformance, DEF, key),
+      getLanes: (request) => drizzleLanes(db, conformance, DEF, request),
+      getOptions: (field, search) =>
+        drizzleOptions(db, conformance, DEF, field, search),
     },
     { timeZone: CONFORMANCE_TIME_ZONE },
   );
@@ -97,6 +93,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  client.release();
   await pool.end();
 });
 

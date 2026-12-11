@@ -1,17 +1,26 @@
 import { expect } from "@playwright/test";
 import type { GridRow, PageResult } from "@kikstart/filter-grid";
 
+import { drizzle } from "drizzle-orm/node-postgres";
+
 import { callGrid } from "../db/grid-call";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import { getSqlExecutor } from "../src/lib/pg-executor";
+import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
+import { createDemoPool } from "../src/lib/db/pool";
+import { orders } from "../src/lib/db/schema";
 
 export const ORDERS_ROWS_PATH = "/api/orders/rows";
 
-// The browser reads the orders through the demo's GET routes; a test checks it against the SQL reads on the same table, on a pool with a longer timeout.
+let oracle: ReturnType<typeof drizzle> | null = null;
+
+// The browser reads the orders through the demo's GET routes; a test checks it against the Drizzle reads on the same table, on a pool with a longer timeout.
 async function call(path: string): Promise<unknown> {
+  oracle ??= drizzle({
+    client: createDemoPool(process.env.FILTER_GRID_DATABASE_URL, 30_000),
+  });
   const answer = await callGrid(
-    ORDERS_SERVER_DEF,
-    getSqlExecutor(30_000),
+    oracle,
+    orders,
+    ORDERS_GRID_DEF,
     path,
     Intl.DateTimeFormat().resolvedOptions().timeZone,
   );

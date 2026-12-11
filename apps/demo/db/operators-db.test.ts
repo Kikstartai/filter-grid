@@ -11,18 +11,28 @@ import {
   type QueryState,
   type ValueFilter,
   toLiteralQuery,
+  toWireRows,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import { drizzlePaginate } from "@kikstart/filter-grid-drizzle/pg";
+import type { BaseGridDef } from "@kikstart/filter-grid";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
-  sqlRows,
-  type SqlExecutor,
-  type SqlGridDef,
-  type SqlQuery,
-} from "../src/lib/grid-sql";
-import { createPgExecutor } from "../src/lib/pg";
-import { createDemoPool } from "../src/lib/pg-executor";
+  bigint,
+  boolean,
+  date,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  type PgTable,
+} from "drizzle-orm/pg-core";
+
+import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
+import { createDemoPool } from "../src/lib/db/pool";
+import { orders } from "../src/lib/db/schema";
 import { offerAll } from "./offer-all";
 import { toCount, toGroupLevel, toRowsPage, toTotals } from "./rows-answer";
 
@@ -41,9 +51,32 @@ const NOTES = ["paid.pdf", "50% off", "under_review", "Final", "n/a"];
 const RARE_FOLDER = "44444444-4444-4444-8444-444444444444";
 const TAGS = ["red", "green", "blue", "amber"];
 
-const DEF: SqlGridDef = offerAll({
+interface SqlQuery {
+  text: string;
+  values: unknown[];
+}
+
+const FILES = pgTable(TABLE, {
+  id: uuid("id").primaryKey(),
+  name: text("name").notNull(),
+  note: text("note"),
+  size: bigint("size", { mode: "number" }).notNull(),
+  rate: numeric("rate"),
+  starred: boolean("starred").notNull(),
+  category: text("category").notNull(),
+  due: date("due", { mode: "string" }),
+  created_at: timestamp("created_at", {
+    withTimezone: true,
+    mode: "string",
+  }).notNull(),
+  deleted_at: timestamp("deleted_at", { withTimezone: true, mode: "string" }),
+  folder_id: uuid("folder_id"),
+  tags: text("tags").array(),
+  labels: text("labels").array(),
+});
+
+const DEF = offerAll({
   id: "operator-files",
-  table: TABLE,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   totalFields: ["size"],
   searchFields: ["name"],
@@ -140,13 +173,17 @@ const client = new Client({
   connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 let pool: Pool;
-let executor: SqlExecutor;
+let db: NodePgDatabase;
 
 const calls: SqlQuery[] = [];
-const execute: SqlExecutor = (sql, abort) => {
-  calls.push(sql);
-  return executor(sql, abort);
-};
+
+function sqlRows(
+  table: PgTable,
+  def: BaseGridDef,
+  request: Parameters<typeof drizzlePaginate>[3],
+) {
+  return drizzlePaginate(db, table, def, request);
+}
 
 async function dropStaleTables(): Promise<void> {
   const { rows } = await client.query<{ tablename: string }>(
@@ -190,7 +227,10 @@ async function createTable(): Promise<void> {
 
 beforeAll(async () => {
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  executor = createPgExecutor(pool);
+  db = drizzle({
+    client: pool,
+    logger: { logQuery: (text, values) => calls.push({ text, values }) },
+  });
   await client.connect();
   await createTable();
 }, 120_000);
@@ -223,7 +263,7 @@ function toLiteral(query: QueryState): QueryState {
 function listFromPostgres(query: QueryState): Promise<string[]> {
   return walk(async (paged) => {
     const page = toRowsPage(
-      await sqlRows(execute, TABLE, DEF, {
+      await sqlRows(FILES, DEF, {
         ...toLiteral(paged),
         limit: 400,
       }),
@@ -256,7 +296,7 @@ async function expectSame(
   ]);
   expect({ name, ids: fromPostgres }).toEqual({ name, ids: fromMemory });
   const count = toCount(
-    await sqlRows(execute, TABLE, DEF, {
+    await sqlRows(FILES, DEF, {
       ...toLiteral(query),
       limit: 0,
       includeCount: true,
@@ -286,18 +326,21 @@ describe("the def and the rows", () => {
 
   test("a new type comes back in the row as the memory source holds it", async () => {
     const page = toRowsPage(
-      await sqlRows(execute, TABLE, DEF, {
+      await sqlRows(FILES, DEF, {
         ...BASE,
         sort: [{ field: "created_at", direction: "asc" }],
         limit: 50,
       }),
     );
     expect(page.rows).toEqual(
-      [...ROWS]
-        .sort((a, b) =>
-          String(a.created_at).localeCompare(String(b.created_at)),
-        )
-        .slice(0, 50),
+      toWireRows(
+        DEF,
+        [...ROWS]
+          .sort((a, b) =>
+            String(a.created_at).localeCompare(String(b.created_at)),
+          )
+          .slice(0, 50),
+      ),
     );
   });
 });
@@ -455,7 +498,7 @@ describe("every operator answers as the memory source does", () => {
       ],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
-      sqlRows(execute, TABLE, DEF, {
+      sqlRows(FILES, DEF, {
         ...query,
         limit: 0,
         includeTotals: true,
@@ -494,7 +537,7 @@ describe("the rest answers as the memory source does", () => {
       group: ["category", "starred"],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
-      sqlRows(execute, TABLE, DEF, { ...query, limit: 0 }).then(toGroupLevel),
+      sqlRows(FILES, DEF, { ...query, limit: 0 }).then(toGroupLevel),
       memory.listGroups(query, signal),
     ]);
     const shape = (groups: { value: string; count: number }[]) =>
@@ -506,9 +549,7 @@ describe("the rest answers as the memory source does", () => {
         group: ["starred"],
       };
       const [children, memoryChildren] = await Promise.all([
-        sqlRows(execute, TABLE, DEF, { ...within, limit: 0 }).then(
-          toGroupLevel,
-        ),
+        sqlRows(FILES, DEF, { ...within, limit: 0 }).then(toGroupLevel),
         memory.listGroups(within, signal),
       ]);
       expect(shape(children.groups)).toEqual(shape(memoryChildren.groups));
@@ -517,7 +558,7 @@ describe("the rest answers as the memory source does", () => {
       );
     }
     const flat = toGroupLevel(
-      await sqlRows(execute, TABLE, DEF, {
+      await sqlRows(FILES, DEF, {
         ...query,
         group: ["category"],
         limit: 0,
@@ -525,7 +566,7 @@ describe("the rest answers as the memory source does", () => {
     );
     expect(flat.groups.reduce((sum, group) => sum + group.count, 0)).toBe(
       toCount(
-        await sqlRows(execute, TABLE, DEF, {
+        await sqlRows(FILES, DEF, {
           ...query,
           group: [],
           limit: 0,
@@ -587,7 +628,7 @@ describe("several sort columns answer as the memory source does", () => {
 });
 
 describe("a composite order on the orders table", () => {
-  const base = defaultQuery(ORDERS_SERVER_DEF);
+  const base = defaultQuery(ORDERS_GRID_DEF);
   const composite: QueryState = {
     ...base,
     sort: [
@@ -599,13 +640,13 @@ describe("a composite order on the orders table", () => {
   test("pages in order by keyset at any table size, with one statement a page", async () => {
     calls.length = 0;
     const first = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+      await sqlRows(orders, ORDERS_GRID_DEF, {
         ...composite,
         limit: 200,
       }),
     );
     const second = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+      await sqlRows(orders, ORDERS_GRID_DEF, {
         ...composite,
         cursor: first.nextCursor,
         limit: 200,
@@ -626,7 +667,7 @@ describe("a composite order on the orders table", () => {
 });
 
 describe("the text index on the orders table", () => {
-  const base = defaultQuery(ORDERS_SERVER_DEF);
+  const base = defaultQuery(ORDERS_GRID_DEF);
 
   test("a customer name contains filter is paged in order at any table size", async () => {
     const query: QueryState = {
@@ -635,7 +676,7 @@ describe("the text index on the orders table", () => {
     };
     calls.length = 0;
     const first = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+      await sqlRows(orders, ORDERS_GRID_DEF, {
         ...query,
         limit: 50,
       }),
@@ -648,7 +689,7 @@ describe("the text index on the orders table", () => {
     const stamps = first.rows.map((row) => String(row.created_at));
     expect(stamps).toEqual([...stamps].sort().reverse());
     const second = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+      await sqlRows(orders, ORDERS_GRID_DEF, {
         ...query,
         cursor: first.nextCursor,
         limit: 50,
@@ -665,7 +706,7 @@ describe("the text index on the orders table", () => {
     ]) {
       const query: QueryState = { ...base, filters: [filter] };
       const page = toRowsPage(
-        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+        await sqlRows(orders, ORDERS_GRID_DEF, {
           ...query,
           limit: 20,
         }),
@@ -684,14 +725,14 @@ describe("the text index on the orders table", () => {
 
   test("an open upper bound on the sort, as a day's rewrite sends it, leaves the bound's own row out", async () => {
     const first = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+      await sqlRows(orders, ORDERS_GRID_DEF, {
         ...base,
         limit: 3,
       }),
     );
     const edge = String(first.rows[1].created_at);
     const open = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+      await sqlRows(orders, ORDERS_GRID_DEF, {
         ...base,
         filters: [
           {
@@ -706,7 +747,7 @@ describe("the text index on the orders table", () => {
       }),
     );
     const closed = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+      await sqlRows(orders, ORDERS_GRID_DEF, {
         ...base,
         filters: [one("created_at", "lte", edge)],
         limit: 3,
@@ -714,7 +755,7 @@ describe("the text index on the orders table", () => {
     );
     expect(String(closed.rows[0].created_at)).toBe(edge);
     expect(String(open.rows[0].created_at) < edge).toBe(true);
-    expect(calls.at(-1)?.text).toContain("t.created_at <= ");
-    expect(calls.at(-2)?.text).toContain("t.created_at < ");
+    expect(calls.at(-1)?.text).toContain('"created_at" <= ');
+    expect(calls.at(-2)?.text).toContain('"created_at" < ');
   }, 60_000);
 });

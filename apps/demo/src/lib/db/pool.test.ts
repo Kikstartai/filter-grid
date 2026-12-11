@@ -2,21 +2,19 @@ import { inspect } from "node:util";
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { executeSql } from "./pg-executor";
-
-const ONE = { text: "SELECT 1", values: [] };
+import { createDemoPool } from "./pool";
 const saved = process.env.FILTER_GRID_DATABASE_URL;
 
 async function captureFailure(): Promise<unknown> {
   try {
-    await executeSql(ONE);
+    await createDemoPool(process.env.FILTER_GRID_DATABASE_URL).end();
   } catch (error) {
     return error;
   }
-  throw new Error("expected executeSql to fail");
+  throw new Error("expected createDemoPool to fail");
 }
 
-describe("the demo executor's connection string", () => {
+describe("the demo pool's connection string", () => {
   afterEach(() => {
     if (saved === undefined) {
       delete process.env.FILTER_GRID_DATABASE_URL;

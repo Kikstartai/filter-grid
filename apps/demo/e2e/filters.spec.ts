@@ -311,6 +311,7 @@ test("several customers in the URL read their labels in one option request", asy
     if (
       url.pathname === "/api/orders/options" &&
       sent?.field === "customer_id" &&
+      typeof sent.search === "object" &&
       sent.search?.values !== undefined
     ) {
       lookups.push(url.search);

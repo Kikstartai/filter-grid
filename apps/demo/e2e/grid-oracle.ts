@@ -35,10 +35,9 @@ export interface SentRequest {
   cursor: string | null;
   limit: number;
   field?: string;
-  search?: { query?: string; values?: string[] };
+  search: string | null | { query?: string; values?: string[] };
 }
 
-// The browser sends each grid read as one JSON value in the request parameter.
 export function readSentRequest(url: string): SentRequest | null {
   const sent = new URL(url).searchParams.get("request");
   return sent === null ? null : (JSON.parse(sent) as SentRequest);

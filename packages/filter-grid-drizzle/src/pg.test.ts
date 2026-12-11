@@ -23,6 +23,7 @@ import {
   buildFilters,
   buildSearch,
   buildSorts,
+  drizzlePaginate,
   normalizePageLimit,
   toPage,
 } from "./pg.ts";
@@ -254,5 +255,65 @@ describe("toPage", () => {
       rows[1].id,
     ]);
     expect(toPage(DEF, BASE, rows, 3).nextCursor).toBeNull();
+  });
+});
+
+const SUMMED: BaseGridDef = {
+  ...DEF,
+  totalFields: ["total"],
+  groups: ["status", "note"],
+};
+
+function recording(answer: (text: string) => unknown[][]) {
+  const texts: string[] = [];
+  const client = {
+    query: async ({ text }: { text: string }) => {
+      texts.push(text);
+      return { rows: answer(text), fields: [] };
+    },
+  };
+  return { db: drizzle({ client: client as never }), texts };
+}
+
+describe("drizzlePaginate", () => {
+  test("a group level buckets a text's empty value with its blanks and keeps the largest groups", async () => {
+    const { db: grouping, texts } = recording((text) =>
+      text.includes("group by")
+        ? [
+            ["note a", null, 5, "500"],
+            [null, null, 2, "20"],
+          ]
+        : [[7, "520"]],
+    );
+    const answer = await drizzlePaginate(grouping, things, SUMMED, {
+      ...BASE,
+      group: ["note"],
+      limit: 50,
+      includeCount: true,
+      includeTotals: true,
+    });
+    expect(texts[0]).toBe(
+      `select nullif("things"."note", '')::text, null, count(*), sum("total") from "things" group by nullif("things"."note", '') order by count(*) desc, nullif("things"."note", '') asc nulls last limit $1`,
+    );
+    expect(answer).toEqual({
+      groups: [
+        { value: "note a", label: null, count: 5, sums: { total: 500 } },
+        { value: "_empty", label: null, count: 2, sums: { total: 20 } },
+      ],
+      truncated: false,
+      count: 7,
+      totals: [{ field: "total", available: true, sum: 520, rows: 7 }],
+    });
+  });
+
+  test("a limit of 0 reads only the summary", async () => {
+    const { db: counting, texts } = recording(() => [[3]]);
+    const answer = await drizzlePaginate(counting, things, SUMMED, {
+      ...BASE,
+      limit: 0,
+      includeCount: true,
+    });
+    expect(texts).toEqual([`select count(*) from "things"`]);
+    expect(answer).toEqual({ rows: [], nextCursor: null, count: 3 });
   });
 });

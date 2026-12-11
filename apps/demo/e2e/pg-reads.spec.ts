@@ -106,7 +106,7 @@ test.describe("journey 1: the orders read over the demo's own GET routes", () =>
     );
   });
 
-  test("the first page is rendered on the server, and a scroll reads the next page from the route", async ({
+  test("the browser reads the first page from the route, and a scroll reads the next page after its cursor", async ({
     page,
   }) => {
     const requests = watchRequests(page);
@@ -115,7 +115,8 @@ test.describe("journey 1: the orders read over the demo's own GET routes", () =>
     await expect(page.locator("[data-row-id]").first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     const pages = () => requests.filter(isPage);
-    expect(pages()).toHaveLength(0);
+    expect(pages()).toHaveLength(1);
+    expect(readSentRequest(pages()[0].url())?.cursor).toBeNull();
     await expect
       .poll(
         async () => {
@@ -124,8 +125,8 @@ test.describe("journey 1: the orders read over the demo's own GET routes", () =>
         },
         { timeout: 15_000 },
       )
-      .toBeGreaterThan(0);
-    const next = new URL(pages()[0].url());
+      .toBeGreaterThan(1);
+    const next = new URL(pages()[1].url());
     expect(next.pathname).toBe("/api/orders/rows");
     expect(readSentRequest(next.href)?.cursor).toBeTruthy();
     expect(new Set(listReads(page, requests))).toEqual(

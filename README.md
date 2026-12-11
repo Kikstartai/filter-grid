@@ -68,10 +68,11 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Packages
 
-Two packages, released together at one version, so an application installs only what it runs:
+Three packages, released together at one version, so an application installs only what it runs:
 
 - **`@kikstart/filter-grid`**, the framework-free core: the def and query types, the stores, URL sync and the messages. Use it alone under another framework.
 - **`@kikstart/filter-grid-react`**, the React provider, hooks and components.
+- **`@kikstart/filter-grid-drizzle`**, Drizzle builders for a server grid's own queries (`/pg`).
 
 Core also has `/memory`, `/edit`, `/ui` and `/messages`; the React package has `/ui`, `/edit` and `styles.css`.
 
@@ -226,7 +227,7 @@ The grid renders a small inline script that applies a saved layout before the fi
 
 **The components.** `@kikstart/filter-grid-react/ui` holds the grid's parts: the table, list and board view types, the filter bar, pills and sidebar, the count, totals, export and saved views. Each reads its grid from the provider, so you place only the ones you want, where you want them. For a UI of your own, use the hooks with core's stores and `./ui` behaviours.
 
-**Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. A server grid's functions are the application's own, calling whatever backend it has: each is given the grid's request and answers rows and an opaque next cursor, a group level, the count and totals it was asked for, every lane's first page, or a problem. A move reaches `moveRow` as its intent, the row, its new lane and the rows it lands between, with the ranks core planned, which the application stores or ignores. The library ships no data access; the demo's SQL and PostgREST functions (`apps/demo/src/lib/grid-sql`, `grid-postgrest`) are application code to copy.
+**Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. A server grid's functions are the application's own, calling whatever backend it has: each is given the grid's request and answers rows and an opaque next cursor, a group level, the count and totals it was asked for, every lane's first page, or a problem. A move reaches `moveRow` as its intent, the row, its new lane and the rows it lands between, with the ranks core planned, which the application stores or ignores. The library ships no data access; `@kikstart/filter-grid-drizzle` builds a request's filters, search, sort and cursor as Drizzle conditions for the application's own queries, and the demo's GET routes (`apps/demo/src/app/api/orders`) show one way to serve them. The memory source and the Drizzle builders are held to the same answers by conformance; an application's own queries outside the builders may drift.
 
 **Refusals.** Any function may refuse by throwing a `SourceError(code, params)` or returning `{ code, params }`. The user sees the `errors.<code>` message where the result would have been, after the request; nothing is disabled in advance. Every sentence comes from core's `./messages` catalogue (English built in) or the provider's `messages`, which may override any key and add the application's own codes; `locale` and `currency` format every number, sum and date.
 
@@ -280,11 +281,11 @@ bun run test
 bun run dev
 ```
 
-Each script runs through Turborepo, which builds the packages a task needs first, core then the others, and caches every task. The demo serves on port 3040 and needs `apps/demo/.env.local` (see `apps/demo/.env.example`). Its database scripts, browser suites and the Neon Data API settings it relies on are in `AGENTS.md` and `apps/demo/AGENTS.md`.
+Each script runs through Turborepo, which builds the packages a task needs first, core then the others, and caches every task. The demo serves on port 3040 and needs `apps/demo/.env.local` (see `apps/demo/.env.example`). Its database scripts and browser suites are in `AGENTS.md` and `apps/demo/AGENTS.md`.
 
 ## Releasing
 
-The two packages are released together at one version by `bun run release <version>` (`scripts/release.ts`). It refuses a dirty tree, a branch other than `main`, a version that is not plain `x.y.z` or one already tagged; runs `typecheck`, `lint` and `test`; sets the version in both packages and core's exact pin in `-react`; and publishes with `npm publish --access public` in dependency order: core, then `-react`. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a step fails after the bump, it names what was published and what was not.
+The three packages are released together at one version by `bun run release <version>` (`scripts/release.ts`). It refuses a dirty tree, a branch other than `main`, a version that is not plain `x.y.z` or one already tagged; runs `typecheck`, `lint` and `test`; sets the version in every package and core's exact pin in `-react` and `-drizzle`; and publishes with `npm publish --access public` in dependency order: core, then the others. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a step fails after the bump, it names what was published and what was not.
 
 1. Run the slower checks: `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.
 2. Log in with `npm login`, and check `npm whoami` and that the `@kikstart` scope belongs to that account.

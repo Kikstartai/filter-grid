@@ -10,7 +10,7 @@ filter-grid composes a data grid, its filters and three view types (table, list,
 ## Rules
 
 1. **Core decides every rule, once.** What a filter means, order, blanks, time, what may be edited or moved and which filters are offered are decided in core; the memory source and the React package only carry them out. A rule stated in two places in the library is a bug.
-2. **The library owns no data access.** A server grid's functions are the application's; `packages/` holds no SQL, PostgREST syntax, server keyset condition or database error code. The demo's SQL and PostgREST functions are application code another app can copy, held to the memory source by the demo's conformance cases.
+2. **The library owns no data access.** A server grid's functions are the application's; `packages/` runs no query and holds no connection, auth, route or database error code. `filter-grid-drizzle` builds a request's filters, search, sort and cursor as Drizzle conditions and order terms, and the application runs them.
 3. **One user action, a fixed few requests.** Never one per row, group, lane or selected value; if a backend cannot answer in one request, the design changes.
 
 ## What the grid owns
@@ -21,9 +21,9 @@ filter-grid composes a data grid, its filters and three view types (table, list,
 
 ## Packages
 
-- Two packages, released together at one version: core (`@kikstart/filter-grid`) and `-react`. One framework-free core and one package per UI framework, so each is added and left out on its own. A backend is the application's, never a package.
+- Three packages, released together at one version: core (`@kikstart/filter-grid`), `-react` and `-drizzle`. One framework-free core, one package per UI framework and one per query builder, so each is added and left out on its own. A backend is the application's, never a package.
 - One query contract lives in core; the others import it and never copy it. The library has no domain names.
-- Core imports no React or `pg` (`purity.test.ts`). Core is free of frameworks, not of the browser: `./ui` builds on `@ui-sdk/core`, and `createBrowserUrl` and `saveTextFile` touch `window`.
+- Core imports no React, `pg` or Drizzle (`purity.test.ts`). Core is free of frameworks, not of the browser: `./ui` builds on `@ui-sdk/core`, and `createBrowserUrl` and `saveTextFile` touch `window`.
 
 ## 1. Define
 
@@ -40,8 +40,7 @@ filter-grid composes a data grid, its filters and three view types (table, list,
 - **The query.** `QueryState` is `filters`, `combine` (`and`, `or` for Match any), `search`, `sort` (1 to 3), `group` (0 to 3) and `cursor`. Values travel as strings; `null` in a list means blank; a list holds at most the field's `maxValues` (default 20).
 - **Blanks and text.** Not equals, not between, not contains and none of keep a blank cell unless blank is listed. `contains`, `starts_with` and `ends_with` ignore case; `eq` and `neq` compare exactly. On a `datetime` field a day means the whole day.
 - **Literal filters.** `in_period` becomes a `between` on the grid's calendar before a grid function sees it, so a period moves with today.
-- **One condition.** `buildQueryCondition` (filters, Match any, search) builds a `Condition` tree; the memory source evaluates it, and an application may print it, as the demo's SQL and PostgREST functions do, with an exhaustive switch over the node types, so it never decides what a filter means itself.
-- **Conditions read as SQL.** A test of a missing value is unknown, and a row is kept only when its condition is true.
+- **Filters read as SQL.** A test of a missing value is unknown, and a row is kept only when its filter is true; the memory source tests rows directly and `filter-grid-drizzle` prints the same filter as a Drizzle condition.
 - **Validation.** `validateFilterOps` and `validateQueryValues` return a `Problem` (`{ code, params }`), never English; an abort is never a problem. The browser falls back to the default query on a URL that fails them, including an operator or period key the filter does not offer.
 - **The URL codec.** `encodeQuery` and `decodeQuery`: `f.<field>.<op>=<value>` (repeated per list value, `_empty` for blank, `min..max` for a pair), then `match=any`, `q`, `sort`, `group`, `cursor`; defaults are left out. Decoding is forgiving and validation decides. The URL state (`url-state`) adds `view-type`, `edit` and `row` beside them.
 
@@ -60,8 +59,9 @@ filter-grid composes a data grid, its filters and three view types (table, list,
 
 - **A client grid** is given `rows`, an array or a promise of one; `createMemorySource` runs the whole contract over it in the browser and supplies every function.
 - **A server grid** is given `GridFunctions`: five reads, `getRows`, `getLanes`, `getOptions`, `getRow` and `export`, and the writes. `getRows` is required: a request is the query, a `limit` (0 asks for no rows), and `includeCount` and `includeTotals` to answer the count and totals beside the rows; a request whose `group` is not empty asks for that group level, the group path already in its filters. `getLanes` answers every lane asked for with its first page, its count when the request says `includeCounts`, and the transitions when it says `includeTransitions`. Each other function lights up its feature only when supplied; without `getLanes` there is no board. A field's declared options are answered from the def, so `getOptions` serves only open fields. `export` is the application's own: it is given the query, the columns and the file name, and makes the file itself, downloaded, streamed or queued.
-- **The cursor is opaque.** A server grid's `getRows` returns its next cursor as a string and the grid hands it back unread. Core's read builders (`buildRowsQuery` and the rest) are exported for a server's functions; `buildRowsQuery` takes the source's own cursor condition, and the memory source passes its own.
-- **Search.** At most eight words; a row matches when every word matches some search field. Text and choice fields match by containment ignoring case (a choice by its stored value); a number field matches a word that parses as that number, by equality. It is part of the condition, printed one OR group per word, so each field's own index serves it.
+- **The cursor is opaque.** A server grid's `getRows` returns its next cursor as a string and the grid hands it back unread. The memory source keeps its own; `filter-grid-drizzle`'s `toPage` writes one and `buildCursor` reads it back.
+- **Requests in the URL.** A GET read carries its request in search params: `writeRowsRequestToUrl` and `readRowsRequestFromUrl`, with a lanes pair beside them, and the reader validates the query where it is read.
+- **Search.** At most eight words; a row matches when every word matches some search field. Text and choice fields match by containment ignoring case (a choice by its stored value); a number field matches a word that parses as that number, by equality. It is printed one OR group per word, so each field's own index serves it.
 - **Refusals.** Any function may refuse by throwing or returning `{ code, params }`. The store keeps what it had and holds the problem, shown after the request, never predicted, because only the application knows what it will refuse.
 - **Groups are cut by the source.** Past `GROUP_LIMIT` a `groups` answer keeps the groups `GROUP_KEEP_ORDER` picks (largest first, ties in the field's own sort order, blank after an equal count), because grouping a free-text field in the browser downloads every row. `sortGroups` only orders the kept ones for display.
 - **The count has no policy.** The library shows the count `getRows` answers: no cap, no estimate. A refused count shows as "Count unavailable".
@@ -176,7 +176,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 
 ## Sources
 
-Core decides each rule below and the memory source carries it out; the demo's SQL and PostgREST functions carry out the same rules, held to the memory source by its conformance cases (unit tests, and `test:db` against the database and the Data API).
+Core decides each rule below and the memory source carries it out; `filter-grid-drizzle` carries out the same rules. The memory source and the Drizzle builders are held to the same answers by conformance; an application's own queries outside the builders may drift (the cases run on memory in the unit tests and on the Drizzle path in `test:db`).
 
 - **Text order:** Unicode code point (`pg_c_utf8`), not ICU, because the browser's and the server's ICU versions differ.
 - **Blanks in a sort:** last ascending, first descending; empty text is ordinary text. A list field never sorts.
@@ -184,14 +184,14 @@ Core decides each rule below and the memory source carries it out; the demo's SQ
 - **Time:** one zone per grid (`resolveTimeZone`), passed to literal filters, formatting and edit text; the sources never see a zone. Instants compare to the microsecond; export writes UTC.
 - **Calculated fields** never reach a source: `listReadFields` leaves them out, so no source selects, matches or sorts one.
 - **Wire form:** one per value type, converted in core (`toWireRow`); ids are lowercase UUIDs.
-- **Paging:** keyset after the last row's sort tuple, the key last, in core's cursor encoding; the demo's server functions build their reads with core's builders and their own keyset condition.
+- **Paging:** keyset after the last row's sort tuple, the key last; each source encodes its own cursor.
 - **Groups and totals:** one blank bucket (null or empty text); a total is the exact decimal sum.
 - **Lanes:** one `getLanes` answers a grouped count for all lanes and every lane's first page.
-- **Options:** ordered by label then value, matched by `foldCase`; known values resolve in one lookup per field.
+- **Options:** ordered by label then value in code-point order, matched by `foldCase`; known values resolve in one lookup per field. `filter-grid-drizzle` compares a lookup's labels with `collate "pg_c_utf8"`, because a lookup label is built text with no column collation.
 - **Export:** the Export button calls the grid's `export` with the visible columns and shows a refusal; it never downloads by itself. A client grid's memory source builds the whole filtered result in those columns and downloads it in the browser, refusing past `EXPORT_CEILING` with `export_too_large`. A server grid's export is the application's, since its scale (streaming, a queue, a cap) is the application's knowledge; neither ready-made source supplies one. The CSV is UTF-8 with a BOM, CRLF, every text cell quoted, and a cell that starts like a formula led by an apostrophe; core's CSV encoding is there for an application's own file.
 - **Limits:** core constants the grid and the memory source apply (`GROUP_LIMIT`, `OPTION_LIMIT`, `FILTER_MAX`, `DEFAULT_EDIT_LIMIT`, `MOVE_WRITES_MAX`). `EXPORT_CEILING` is the memory source's alone, which may lower it, never raise it. A server grid's other limits are the application's.
 - **Too expensive** is the application's to decide. The library shows whatever refusal a function answers, such as the demo's `query_timeout` for its statement timeout; it keeps no index list.
-- **Write checks** are the application's: the memory source evaluates its own, and the demo holds its `MOVE_CHECKS` and `EDIT_CHECKS` in `src/lib/grid-query` and prints them into its statements and its database functions; the conformance cases keep the two alike.
+- **Write checks** are the application's: the memory source evaluates its own, and the demo's database functions `move_orders` and `edit_orders` run theirs; the conformance cases keep the two alike.
 - **Moves** check their anchor and neighbour but write only rows that change, lock rows in key order, and are refused as `move_conflict` when stale.
 - **Write permissions:** a lane step is allowed when the transitions `getLanes` answers hold it, any step when it answers none.
 - The user's query is held to `def.filters` and `FILTER_MAX` before a scope joins it.

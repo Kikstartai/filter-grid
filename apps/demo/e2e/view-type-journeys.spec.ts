@@ -24,8 +24,8 @@ async function recordFirstFrame(page: Page) {
 }
 
 for (const size of [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "phone", width: 375, height: 812 },
+  { name: "desktop", width: 1280, height: 800, landing: "Table" },
+  { name: "phone", width: 375, height: 812, landing: "List" },
 ]) {
   test.describe(`view type journeys at ${size.name} width`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
@@ -74,25 +74,30 @@ for (const size of [
       await expect(page.locator("[data-part=grid]")).toBeVisible();
     });
 
-    test("journey 4: an Edit link naming the list opens the table with List disabled", async ({
+    test("journey 4: an Edit link opens the table with List disabled, and an explicit list keeps the list without Edit mode", async ({
       page,
     }) => {
-      await openGrid(page, "/editing?view-type=list&edit=1");
+      await openGrid(page, "/editing?edit=1");
       await expect(page.locator("[data-part=grid]")).toBeVisible();
       await expect(
         switcher(page).getByRole("radio", { name: "List" }),
       ).toBeDisabled();
+      await openGrid(page, "/editing?view-type=list&edit=1");
+      await expect(
+        switcher(page).getByRole("radio", { name: "List" }),
+      ).toBeChecked();
+      await expect(page).not.toHaveURL(/edit=1/);
     });
 
-    test("journey 5: the old layout key is ignored and the table shows", async ({
+    test("journey 5: the old layout key is ignored and the default view type shows", async ({
       page,
     }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await openGrid(page, "/orders?layout=board");
-      await expect(page.locator("[data-part=grid]")).toBeVisible();
+      await expect(page.locator("[data-column]")).toHaveCount(0);
       await expect(
-        switcher(page).getByRole("radio", { name: "Table" }),
+        switcher(page).getByRole("radio", { name: size.landing }),
       ).toBeChecked();
       expect(errors).toEqual([]);
     });

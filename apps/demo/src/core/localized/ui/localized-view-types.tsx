@@ -6,11 +6,11 @@ import { DataGrid } from "@kikstart/filter-grid-react/ui";
 
 import { TaskBoard, TaskCardList } from "../../tasks/ui/tasks-view-types";
 
-interface LocalizedLayoutsProps {
+interface LocalizedViewTypesProps {
   def: BaseGridDef;
 }
 
-export function LocalizedViewTypes({ def }: LocalizedLayoutsProps) {
+export function LocalizedViewTypes({ def }: LocalizedViewTypesProps) {
   const viewType = useGridViewType();
   if (viewType === "list") {
     return <TaskCardList def={def} />;

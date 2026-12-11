@@ -168,11 +168,6 @@ describe("a request in a URL", () => {
       JSON.stringify({ ...BASE, combine: "xor", limit: 1 }),
       JSON.stringify({
         ...BASE,
-        filters: [{ field: "status", op: "nope" }],
-        limit: 1,
-      }),
-      JSON.stringify({
-        ...BASE,
         filters: [{ field: "status", op: "in", values: "paid" }],
         limit: 1,
       }),
@@ -192,5 +187,21 @@ describe("a request in a URL", () => {
         readRowsRequestFromUrl(WIDE_DEF, new URLSearchParams({ request: raw })),
       ).toThrow(SourceError);
     }
+  });
+
+  test("an unknown operator is refused by name, with its field", () => {
+    const raw = JSON.stringify({
+      ...BASE,
+      filters: [{ field: "status", op: "nope" }],
+      limit: 1,
+    });
+    expect(() =>
+      readRowsRequestFromUrl(WIDE_DEF, new URLSearchParams({ request: raw })),
+    ).toThrow(
+      expect.objectContaining({
+        code: "invalid_op",
+        params: { field: "status", op: "nope" },
+      }),
+    );
   });
 });

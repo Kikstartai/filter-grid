@@ -48,15 +48,14 @@ function readLimit(value: unknown): number {
 }
 
 function readFilter(value: unknown): Filter {
-  if (
-    !isRecord(value) ||
-    typeof value.op !== "string" ||
-    !isFilterOp(value.op)
-  ) {
+  if (!isRecord(value) || typeof value.op !== "string") {
     return refuse();
   }
   const field = readString(value.field);
   const { op } = value;
+  if (!isFilterOp(op)) {
+    throw new SourceError("invalid_op", { field, op });
+  }
   switch (getFilterValueType(op)) {
     case "value":
       return { field, op, value: readString(value.value) } as Filter;

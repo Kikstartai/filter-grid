@@ -44,10 +44,12 @@ async function laneCards(page: Page, lane: string, n: number) {
   ).slice(0, n);
 }
 
-// The move is saved after the card moves on screen, so a reload waits for the save to land.
+// The move is saved by the server action moveOrders after the card moves on screen, so a reload waits for its POST to answer.
 const savedMove = (page: Page) =>
-  page.waitForResponse((response) =>
-    /\/rpc\/move_orders\b/.test(response.url()),
+  page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.request().headers()["next-action"] !== undefined,
   );
 
 async function moveByKeyboard(page: Page, card: string, key: string) {

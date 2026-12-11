@@ -5,16 +5,13 @@ import {
   type BaseGridDef,
   type Problem,
 } from "@kikstart/filter-grid";
-import {
-  drizzlePaginate,
-  type GridDatabase,
-} from "@kikstart/filter-grid-drizzle/pg";
+import { drizzlePaginate, type PgDb } from "@kikstart/filter-grid-drizzle/pg";
 import type { PgTable } from "drizzle-orm/pg-core";
 
 export type GridCall = { ok: true; value: unknown } | ({ ok: false } & Problem);
 
 export async function callGrid(
-  db: GridDatabase,
+  db: PgDb,
   table: PgTable,
   def: BaseGridDef,
   path: string,

@@ -10,8 +10,8 @@ import {
   type GroupsResult,
   type PageResult,
   type QueryState,
-  type RowsAnswer,
-  type RowsRequest,
+  type RowsResult,
+  type RowsQuery,
   type Summary,
   type SummaryIncludes,
   normalizePageLimit,
@@ -21,6 +21,7 @@ import type {
   PgDatabase,
   PgQueryResultHKT,
   PgTable,
+  PgView,
 } from "drizzle-orm/pg-core";
 
 import { requireColumn } from "./columns.ts";
@@ -29,14 +30,11 @@ import { buildCursor, buildSorts } from "./order.ts";
 import { toPage } from "./page.ts";
 
 // Any Drizzle Postgres database, whatever its driver and schema.
-export type GridDatabase = PgDatabase<
-  PgQueryResultHKT,
-  Record<string, unknown>
->;
+export type PgDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 function buildWhere(
   def: BaseGridDef,
-  table: PgTable,
+  table: PgTable | PgView,
   query: QueryState,
 ): SQL | undefined {
   return and(buildFilters(def, table, query), buildSearch(def, table, query));
@@ -44,7 +42,7 @@ function buildWhere(
 
 function listSums(
   def: BaseGridDef,
-  table: PgTable,
+  table: PgTable | PgView,
 ): Record<string, SQL<string | null>> {
   return Object.fromEntries(
     listTotalFields(def).map((field) => [
@@ -62,8 +60,8 @@ function readSums(sums: Record<string, string | null> | undefined) {
 }
 
 async function readPage(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   query: QueryState,
   limit: number,
@@ -79,8 +77,8 @@ async function readPage(
 
 // A text field's empty text heads the blank group with its nulls; the groups rank largest first, ties by the bucket in the column's own order, and are cut before a value that heads no group is dropped.
 async function readGroups(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   query: QueryState,
 ): Promise<GroupsResult> {
@@ -127,8 +125,8 @@ async function readGroups(
 }
 
 async function readSummary(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   query: QueryState,
   { includeCount, includeTotals }: SummaryIncludes,
@@ -157,9 +155,9 @@ async function readSummary(
   };
 }
 
-async function readAnswer(
-  db: GridDatabase,
-  table: PgTable,
+async function readResult(
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   query: QueryState,
   limit: number,
@@ -173,15 +171,15 @@ async function readAnswer(
   return readPage(db, table, def, query, normalizePageLimit(limit));
 }
 
-// One getRows answer: the page or the group level the request asks for and, in parallel, the count and totals it includes; a database error passes through untouched.
+// One getRows result: the page or the group level the query asks for and, in parallel, the count and totals it includes; a database error passes through untouched.
 export async function drizzlePaginate(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
-  { limit, includeCount, includeTotals, ...query }: RowsRequest,
-): Promise<RowsAnswer> {
+  { limit, includeCount, includeTotals, ...query }: RowsQuery,
+): Promise<RowsResult> {
   const [answer, summary] = await Promise.all([
-    readAnswer(db, table, def, query, limit),
+    readResult(db, table, def, query, limit),
     readSummary(db, table, def, query, { includeCount, includeTotals }),
   ]);
   return { ...answer, ...summary };

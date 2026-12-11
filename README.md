@@ -157,29 +157,28 @@ export function Tasks({ rows }: { rows: GridRow[] }) {
 
 ### A server grid
 
-Give the provider your functions instead. `getRows` is required: it answers rows, or a group level when the request groups, with the count and totals when it says `includeCount` or `includeTotals`. `getLanes`, `getOptions`, `getRow`, `export` and the writes each light up their feature only when supplied. Here `getRows` calls a GET route with the query in the page URL's own format:
+Give the provider your functions instead. `getRows` is required: it answers rows, or a group level when the query groups, with the count and totals when it says `includeCount` or `includeTotals`. `getLanes`, `getOptions`, `getRow`, `export` and the writes each light up their feature only when supplied. Here `getRows` calls a GET route with the query as one JSON search param:
 
 ```tsx
 "use client";
 
 import {
-  encodeQuery,
+  rowsQueryToSearchParams,
   type GridFunctions,
-  type QueryState,
 } from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { DataGrid, FilterBar } from "@kikstart/filter-grid-react/ui";
 
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 
-async function getJson(path: string, query: QueryState, signal: AbortSignal) {
-  const params = encodeQuery(ORDERS_GRID_DEF, query);
-  const response = await fetch(`${path}?${params}`, { signal });
-  return response.json();
-}
-
 const ORDERS_FUNCTIONS: GridFunctions = {
-  getRows: (request, signal) => getJson("/api/orders/rows", request, signal),
+  getRows: async (query, signal) => {
+    const response = await fetch(
+      `/api/orders/rows?${rowsQueryToSearchParams(query)}`,
+      { signal },
+    );
+    return response.json();
+  },
 };
 
 export function Orders() {
@@ -192,7 +191,7 @@ export function Orders() {
 }
 ```
 
-Each route decodes the query with `decodeQuery`, holds it to the def with `validateUserQuery`, and answers from its own data access: a page and the cursor of the next, or a problem `{ code, params }`. The demo's `/storefront` (`apps/demo/src/core/storefront`) is the worked example. Keep the functions object a module constant: functions cannot cross from a server component to a client one.
+The route reads the query back with `searchParamsToRowsQuery`, which refuses anything the def cannot answer, and answers from its own data access (`drizzlePaginate` from `@kikstart/filter-grid-drizzle/pg`, or its own): a page and the cursor of the next, or a problem `{ code, params }`. A body that is not JSON throws, and the grid shows `request_failed`. The demo's orders grid (`apps/demo/src/core/orders`) is the worked example. Keep the functions object a module constant: functions cannot cross from a server component to a client one.
 
 ### Row links
 

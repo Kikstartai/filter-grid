@@ -1,13 +1,13 @@
-import type { LanesRequest, OptionSearch, RowsRequest } from "./data-source.ts";
+import type { LanesQuery, OptionSearch, RowsQuery } from "./data-source.ts";
 import type { BaseGridDef, Sort } from "./grid-def.ts";
 import { getFilterValueType, isFilterOp } from "./operators.ts";
 import { validateRead } from "./paging.ts";
 import { SourceError } from "./problems.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 
-const REQUEST_PARAM = "request";
+const QUERY_PARAM = "query";
 
-export interface OptionsRequest {
+export interface OptionsQuery {
   field: string;
   search: OptionSearch;
 }
@@ -95,7 +95,7 @@ function readSort(value: unknown): Sort {
   return { field: readString(value.field), direction: value.direction };
 }
 
-// A request holds what the grid built, scope and group filters included, so it is held to what a source can read, not to the user's caps.
+// A query holds what the grid built, scope and group filters included, so it is held to what a source can read, not to the user's caps.
 function readQuery(def: BaseGridDef, json: Json): QueryState {
   if (
     !Array.isArray(json.filters) ||
@@ -121,25 +121,25 @@ function readQuery(def: BaseGridDef, json: Json): QueryState {
 
 function readJson(params: URLSearchParams): Json {
   try {
-    const json: unknown = JSON.parse(params.get(REQUEST_PARAM) ?? "");
+    const json: unknown = JSON.parse(params.get(QUERY_PARAM) ?? "");
     return isRecord(json) ? json : refuse();
   } catch {
     return refuse();
   }
 }
 
-function writeJson(request: object): URLSearchParams {
-  return new URLSearchParams({ [REQUEST_PARAM]: JSON.stringify(request) });
+function writeJson(query: object): URLSearchParams {
+  return new URLSearchParams({ [QUERY_PARAM]: JSON.stringify(query) });
 }
 
-export function writeRowsRequestToUrl(request: RowsRequest): URLSearchParams {
-  return writeJson(request);
+export function rowsQueryToSearchParams(query: RowsQuery): URLSearchParams {
+  return writeJson(query);
 }
 
-export function readRowsRequestFromUrl(
+export function searchParamsToRowsQuery(
   def: BaseGridDef,
   params: URLSearchParams,
-): RowsRequest {
+): RowsQuery {
   const json = readJson(params);
   return {
     ...readQuery(def, json),
@@ -149,14 +149,14 @@ export function readRowsRequestFromUrl(
   };
 }
 
-export function writeLanesRequestToUrl(request: LanesRequest): URLSearchParams {
-  return writeJson(request);
+export function lanesQueryToSearchParams(query: LanesQuery): URLSearchParams {
+  return writeJson(query);
 }
 
-export function readLanesRequestFromUrl(
+export function searchParamsToLanesQuery(
   def: BaseGridDef,
   params: URLSearchParams,
-): LanesRequest {
+): LanesQuery {
   const json = readJson(params);
   return {
     ...readQuery(def, json),
@@ -167,15 +167,15 @@ export function readLanesRequestFromUrl(
   };
 }
 
-export function writeOptionsRequestToUrl(
-  request: OptionsRequest,
+export function optionsQueryToSearchParams(
+  query: OptionsQuery,
 ): URLSearchParams {
-  return writeJson(request);
+  return writeJson(query);
 }
 
-export function readOptionsRequestFromUrl(
+export function searchParamsToOptionsQuery(
   params: URLSearchParams,
-): OptionsRequest {
+): OptionsQuery {
   const json = readJson(params);
   const search = isRecord(json.search) ? json.search : refuse();
   return {

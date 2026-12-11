@@ -26,8 +26,8 @@ const reader = drizzle({
   logger: { logQuery: (text) => calls.push(text) },
 });
 mock.module("../src/lib/db/drizzle", () => ({ getReaderDb: () => reader }));
-const { answerOrdersExport } =
-  await import("../src/core/orders/orders-export-server");
+const { GET: getExportRoute } =
+  await import("../src/app/api/orders/export/route");
 const signal = new AbortController().signal;
 const BASE = defaultQuery(ORDERS_GRID_DEF);
 const COLUMNS = [
@@ -46,7 +46,7 @@ function anyOf(field: string, ...values: string[]): Filter {
 async function getExport(query: QueryState, columns: string[]) {
   const params = encodeQuery(ORDERS_GRID_DEF, query);
   params.set("columns", columns.join(","));
-  return answerOrdersExport(
+  return getExportRoute(
     new Request(`http://demo.test/api/orders/export?${params}`),
   );
 }

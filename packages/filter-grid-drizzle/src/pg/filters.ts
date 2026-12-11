@@ -270,7 +270,7 @@ export function buildFilter(
   }
 }
 
-// The request is refused here, before any SQL, when the def cannot answer it: an unknown field, an operator its field does not take, a value past a cap, a period not yet literal.
+// The query is refused here, before any SQL, when the def cannot answer it: an unknown field, an operator its field does not take, a value past a cap, a period not yet literal.
 export function buildFilters(
   def: BaseGridDef,
   columns: GridColumns,

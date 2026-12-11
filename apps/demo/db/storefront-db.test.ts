@@ -3,10 +3,10 @@ import { Client } from "pg";
 
 import {
   defaultQuery,
-  writeRowsRequestToUrl,
+  rowsQueryToSearchParams,
   type PageResult,
   type Problem,
-  type RowsRequest,
+  type RowsQuery,
 } from "@kikstart/filter-grid";
 
 import { GET as getRow } from "../src/app/api/storefront/row/route";
@@ -28,8 +28,8 @@ async function getStorefront(
   return { status: response.status, body: await response.json() };
 }
 
-function rowsRequest(patch: Partial<RowsRequest> = {}): string {
-  return writeRowsRequestToUrl({
+function rowsRequest(patch: Partial<RowsQuery> = {}): string {
+  return rowsQueryToSearchParams({
     ...defaultQuery(STOREFRONT_GRID_DEF),
     limit: STOREFRONT_PAGE_SIZE,
     ...patch,
@@ -75,7 +75,7 @@ describe("GET /api/storefront", () => {
         filters: [{ field: "category", op: "in", values: ["nope"] }],
       }),
       rowsRequest({ search: "lamp" }),
-      "request=not-json",
+      "query=not-json",
     ]) {
       const { status, body } = await getStorefront("rows", search);
       expect({ search, status }).toEqual({ search, status: 400 });

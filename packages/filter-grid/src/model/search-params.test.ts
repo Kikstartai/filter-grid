@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import type { LanesRequest, RowsRequest } from "./data-source.ts";
+import type { LanesQuery, RowsQuery } from "./data-source.ts";
 import { getFilterValueType } from "./operators.ts";
 import { SourceError } from "./problems.ts";
 import type { QueryState } from "./query-state.ts";
@@ -13,13 +13,13 @@ import {
   WIDE_DEF,
 } from "./query.fixture.ts";
 import {
-  readLanesRequestFromUrl,
-  readOptionsRequestFromUrl,
-  readRowsRequestFromUrl,
-  writeLanesRequestToUrl,
-  writeOptionsRequestToUrl,
-  writeRowsRequestToUrl,
-} from "./request-url.ts";
+  searchParamsToLanesQuery,
+  searchParamsToOptionsQuery,
+  searchParamsToRowsQuery,
+  lanesQueryToSearchParams,
+  optionsQueryToSearchParams,
+  rowsQueryToSearchParams,
+} from "./search-params.ts";
 
 const BASE: QueryState = {
   filters: [],
@@ -40,7 +40,7 @@ const arbitraryLiteralQuery = arbitraryQuery.map((query) => ({
 
 const arbitraryLimit = fc.integer({ min: 0, max: 1000 });
 
-const arbitraryRowsRequest: fc.Arbitrary<RowsRequest> = fc
+const arbitraryRowsRequest: fc.Arbitrary<RowsQuery> = fc
   .record(
     {
       query: arbitraryLiteralQuery,
@@ -52,7 +52,7 @@ const arbitraryRowsRequest: fc.Arbitrary<RowsRequest> = fc
   )
   .map(({ query, ...rest }) => ({ ...query, ...rest }));
 
-const arbitraryLanesRequest: fc.Arbitrary<LanesRequest> = fc
+const arbitraryLanesRequest: fc.Arbitrary<LanesQuery> = fc
   .record(
     {
       query: arbitraryLiteralQuery,
@@ -73,14 +73,14 @@ const arbitraryOptionsRequest = fc.record({
   ),
 });
 
-describe("a request in a URL", () => {
+describe("a query in a URL", () => {
   test(
     "a getRows request reads back as it was written",
     () => {
       fc.assert(
         fc.property(arbitraryRowsRequest, (request) => {
           expect(
-            readRowsRequestFromUrl(WIDE_DEF, writeRowsRequestToUrl(request)),
+            searchParamsToRowsQuery(WIDE_DEF, rowsQueryToSearchParams(request)),
           ).toStrictEqual(request);
         }),
         FC_PARAMS,
@@ -95,7 +95,10 @@ describe("a request in a URL", () => {
       fc.assert(
         fc.property(arbitraryLanesRequest, (request) => {
           expect(
-            readLanesRequestFromUrl(WIDE_DEF, writeLanesRequestToUrl(request)),
+            searchParamsToLanesQuery(
+              WIDE_DEF,
+              lanesQueryToSearchParams(request),
+            ),
           ).toStrictEqual(request);
         }),
         FC_PARAMS,
@@ -110,7 +113,7 @@ describe("a request in a URL", () => {
       fc.assert(
         fc.property(arbitraryOptionsRequest, (request) => {
           expect(
-            readOptionsRequestFromUrl(writeOptionsRequestToUrl(request)),
+            searchParamsToOptionsQuery(optionsQueryToSearchParams(request)),
           ).toStrictEqual(request);
         }),
         FC_PARAMS,
@@ -120,7 +123,7 @@ describe("a request in a URL", () => {
   );
 
   test("two lists on one field read back as two", () => {
-    const request: RowsRequest = {
+    const request: RowsQuery = {
       ...BASE,
       filters: [
         { field: "status", op: "in", values: ["open", "done"] },
@@ -129,12 +132,12 @@ describe("a request in a URL", () => {
       limit: 50,
     };
     expect(
-      readRowsRequestFromUrl(WIDE_DEF, writeRowsRequestToUrl(request)),
+      searchParamsToRowsQuery(WIDE_DEF, rowsQueryToSearchParams(request)),
     ).toStrictEqual(request);
   });
 
   test("a literal period's open upper bound reads back open", () => {
-    const request: RowsRequest = {
+    const request: RowsQuery = {
       ...BASE,
       filters: [
         {
@@ -148,7 +151,7 @@ describe("a request in a URL", () => {
       limit: 50,
     };
     expect(
-      readRowsRequestFromUrl(WIDE_DEF, writeRowsRequestToUrl(request)),
+      searchParamsToRowsQuery(WIDE_DEF, rowsQueryToSearchParams(request)),
     ).toStrictEqual(request);
   });
 
@@ -184,7 +187,10 @@ describe("a request in a URL", () => {
       JSON.stringify({ ...BASE, includeCount: "yes", limit: 1 }),
     ]) {
       expect(() =>
-        readRowsRequestFromUrl(WIDE_DEF, new URLSearchParams({ request: raw })),
+        searchParamsToRowsQuery(
+          WIDE_DEF,
+          new URLSearchParams({ query: raw }),
+        ),
       ).toThrow(SourceError);
     }
   });
@@ -196,7 +202,7 @@ describe("a request in a URL", () => {
       limit: 1,
     });
     expect(() =>
-      readRowsRequestFromUrl(WIDE_DEF, new URLSearchParams({ request: raw })),
+      searchParamsToRowsQuery(WIDE_DEF, new URLSearchParams({ query: raw })),
     ).toThrow(
       expect.objectContaining({
         code: "invalid_op",

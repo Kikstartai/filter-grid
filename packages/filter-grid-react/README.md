@@ -39,7 +39,7 @@ A server grid takes your functions; `getRows` is required, answering rows or a g
 
 ```tsx
 const ORDERS_FUNCTIONS: GridFunctions = {
-  getRows: (request, signal) => fetchOrders(request, signal),
+  getRows: (query, signal) => fetchOrders(query, signal),
 };
 
 <FilterGridProvider def={ORDERS_GRID_DEF} server={ORDERS_FUNCTIONS}>

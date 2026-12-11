@@ -2,25 +2,24 @@ import {
   normalizeLaneRequest,
   type BaseGridDef,
   type GridRow,
-  type LanesAnswer,
-  type LanesRequest,
+  type LanesResult,
+  type LanesQuery,
   type QueryState,
   normalizePageLimit,
 } from "@kikstart/filter-grid";
 import { and, count, sql, type SQL } from "drizzle-orm";
-import { getTableColumns } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import type { PgTable, PgView } from "drizzle-orm/pg-core";
 
-import { param, requireColumn } from "./columns.ts";
+import { listColumns, param, requireColumn } from "./columns.ts";
 import { buildFilters, buildSearch } from "./filters.ts";
 import { buildSorts } from "./order.ts";
 import { toPage } from "./page.ts";
-import type { GridDatabase } from "./paginate.ts";
+import type { PgDb } from "./paginate.ts";
 
 // Each lane reads its own ordered page, one row past the limit, through a lateral join, so no lane reads more than that; the row number keeps each lane's order through the join, and a name with # cannot be a field's.
 async function readLaneRows(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   query: QueryState,
   where: SQL | undefined,
@@ -31,7 +30,7 @@ async function readLaneRows(
   const sorts = buildSorts(def, table, query);
   const page = db
     .select({
-      ...getTableColumns(table),
+      ...listColumns(table),
       "lane#at":
         sql<number>`row_number() over (order by ${sql.join(sorts, sql`, `)})`.as(
           "lane#at",
@@ -58,8 +57,8 @@ async function readLaneRows(
 }
 
 async function readLaneCounts(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   where: SQL | undefined,
 ): Promise<Map<string, number>> {
@@ -74,11 +73,11 @@ async function readLaneCounts(
 
 // Every lane asked for appears once, with its first page and its count when asked; the transitions are the application's to add.
 export async function drizzleLanes(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
-  { lanes, limit, includeCounts, ...given }: LanesRequest,
-): Promise<LanesAnswer> {
+  { lanes, limit, includeCounts, ...given }: LanesQuery,
+): Promise<LanesResult> {
   const asked = normalizeLaneRequest(def, given, lanes);
   const where = and(
     buildFilters(def, table, asked.query),

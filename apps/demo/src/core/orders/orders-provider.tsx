@@ -4,18 +4,12 @@ import type { ReactNode } from "react";
 
 import {
   readGridQuery,
-  writeLanesRequestToUrl,
-  writeRowsRequestToUrl,
-  type FieldOption,
+  lanesQueryToSearchParams,
+  rowsQueryToSearchParams,
   type GridFunctions,
-  type GridRow,
-  type LanesAnswer,
-  type RowsAnswer,
-  writeOptionsRequestToUrl,
+  optionsQueryToSearchParams,
 } from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
-
-import { fetchGridRead } from "@/lib/grid-fetch";
 
 import { moveOrders } from "./orders-actions";
 import { exportOrders } from "./orders-export";
@@ -25,30 +19,34 @@ import { ORDERS_GRID_DEF } from "./orders-grid-def";
 const ORDERS_LOCALE = "en-ZA";
 
 const ORDERS_FUNCTIONS: GridFunctions = {
-  getRows: (request, signal) =>
-    fetchGridRead<RowsAnswer>(
-      "/api/orders/rows",
-      writeRowsRequestToUrl(request),
-      signal,
-    ),
-  getLanes: (request, signal) =>
-    fetchGridRead<LanesAnswer>(
-      "/api/orders/lanes",
-      writeLanesRequestToUrl(request),
-      signal,
-    ),
-  getOptions: (field, search, signal) =>
-    fetchGridRead<FieldOption[]>(
-      "/api/orders/options",
-      writeOptionsRequestToUrl({ field, search }),
-      signal,
-    ),
-  getRow: (key, signal) =>
-    fetchGridRead<GridRow | null>(
-      "/api/orders/row",
-      new URLSearchParams({ key }),
-      signal,
-    ),
+  getRows: async (query, signal) => {
+    const response = await fetch(
+      `/api/orders/rows?${rowsQueryToSearchParams(query)}`,
+      { signal },
+    );
+    return response.json();
+  },
+  getLanes: async (query, signal) => {
+    const response = await fetch(
+      `/api/orders/lanes?${lanesQueryToSearchParams(query)}`,
+      { signal },
+    );
+    return response.json();
+  },
+  getOptions: async (field, search, signal) => {
+    const response = await fetch(
+      `/api/orders/options?${optionsQueryToSearchParams({ field, search })}`,
+      { signal },
+    );
+    return response.json();
+  },
+  getRow: async (key, signal) => {
+    const response = await fetch(
+      `/api/orders/row?${new URLSearchParams({ key })}`,
+      { signal },
+    );
+    return response.json();
+  },
   export: exportOrders,
   moveRow: moveOrders,
 };

@@ -70,25 +70,22 @@ export interface Summary {
 }
 
 // A request whose group is not empty asks for that group level; a limit of 0 asks for no rows, only the summaries it includes.
-export interface RowsRequest extends QueryState {
+export interface RowsQuery extends QueryState {
   limit: number;
   includeCount?: boolean;
   includeTotals?: boolean;
 }
 
-export type SummaryIncludes = Pick<
-  RowsRequest,
-  "includeCount" | "includeTotals"
->;
+export type SummaryIncludes = Pick<RowsQuery, "includeCount" | "includeTotals">;
 
 export interface RowsPage extends PageResult, Summary {}
 
 export interface GroupLevel extends GroupsResult, Summary {}
 
-export type RowsAnswer = RowsPage | GroupLevel;
+export type RowsResult = RowsPage | GroupLevel;
 
 // The query holds no lane's filter: one request answers every lane asked for, and a limit of 0 asks for no rows.
-export interface LanesRequest extends QueryState {
+export interface LanesQuery extends QueryState {
   lanes: string[];
   limit: number;
   includeCounts?: boolean;
@@ -96,7 +93,7 @@ export interface LanesRequest extends QueryState {
 }
 
 export type LaneIncludes = Pick<
-  LanesRequest,
+  LanesQuery,
   "includeCounts" | "includeTransitions"
 >;
 
@@ -105,7 +102,7 @@ export interface LaneAnswer extends PageResult {
   count?: number;
 }
 
-export interface LanesAnswer {
+export interface LanesResult {
   lanes: LaneAnswer[];
   transitions?: [string, string][];
 }
@@ -128,11 +125,8 @@ export interface MoveIntent {
 }
 
 export interface GridFunctions {
-  getRows: (request: RowsRequest, signal: AbortSignal) => Answer<RowsAnswer>;
-  getLanes?: (
-    request: LanesRequest,
-    signal: AbortSignal,
-  ) => Answer<LanesAnswer>;
+  getRows: (query: RowsQuery, signal: AbortSignal) => Answer<RowsResult>;
+  getLanes?: (query: LanesQuery, signal: AbortSignal) => Answer<LanesResult>;
   getOptions?: (
     field: string,
     search: OptionSearch,
@@ -182,7 +176,7 @@ export interface DataSource {
     limit: number,
     includes: LaneIncludes,
     signal: AbortSignal,
-  ) => Promise<LanesAnswer>;
+  ) => Promise<LanesResult>;
   getRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
   getOptions: (
     field: string,
@@ -239,18 +233,18 @@ export interface GridSourceOptions {
   timeZone?: string;
 }
 
-function isGroupLevel(answer: RowsAnswer): answer is GroupLevel {
+function isGroupLevel(answer: RowsResult): answer is GroupLevel {
   return "groups" in answer;
 }
 
-function toRowsPage(def: BaseGridDef, answer: RowsAnswer): RowsPage {
+function toRowsPage(def: BaseGridDef, answer: RowsResult): RowsPage {
   if (isGroupLevel(answer)) {
     throw new Error("getRows answered a group level for a rows request");
   }
   return toWirePage(def, answer);
 }
 
-function toGroupLevel(answer: RowsAnswer): GroupLevel {
+function toGroupLevel(answer: RowsResult): GroupLevel {
   if (!isGroupLevel(answer)) {
     throw new Error("getRows answered rows for a group level request");
   }
@@ -279,8 +273,8 @@ export function createGridSource(
   const { getRows, getLanes, getOptions, getRow } = functions;
   const { saveEdits, moveRow } = functions;
   const exported = functions.export;
-  const rows = (request: RowsRequest, signal: AbortSignal) =>
-    answer(getRows(request, signal));
+  const rows = (query: RowsQuery, signal: AbortSignal) =>
+    answer(getRows(query, signal));
   return withLiteralFilters(
     def,
     {

@@ -39,7 +39,7 @@ export interface SentRequest {
 }
 
 export function readSentRequest(url: string): SentRequest | null {
-  const sent = new URL(url).searchParams.get("request");
+  const sent = new URL(url).searchParams.get("query");
   return sent === null ? null : (JSON.parse(sent) as SentRequest);
 }
 

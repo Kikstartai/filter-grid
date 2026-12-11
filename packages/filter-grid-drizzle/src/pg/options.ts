@@ -8,14 +8,14 @@ import {
   type OptionSearch,
 } from "@kikstart/filter-grid";
 import { and, asc, ilike, sql, type SQL } from "drizzle-orm";
-import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { PgColumn, PgTable, PgView } from "drizzle-orm/pg-core";
 
 import { requireColumn } from "./columns.ts";
 import { buildFilter, likePattern } from "./filters.ts";
-import type { GridDatabase } from "./paginate.ts";
+import type { PgDb } from "./paginate.ts";
 
 // A lookup is a table or view with a value and a label column; a field with none reads its options off the grid's own table.
-export type OptionLookups = Record<string, PgTable>;
+export type OptionLookups = Record<string, PgTable | PgView>;
 
 // A label is compared in code-point order, the order core compares text in, since a lookup's label is often built and carries no column collation.
 function inTextOrder(label: SQL): SQL {
@@ -23,8 +23,8 @@ function inTextOrder(label: SQL): SQL {
 }
 
 export async function drizzleOptions(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   field: string,
   search: OptionSearch,

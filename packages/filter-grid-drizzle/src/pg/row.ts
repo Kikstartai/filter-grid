@@ -6,15 +6,15 @@ import {
   type BaseGridDef,
   type GridRow,
 } from "@kikstart/filter-grid";
-import type { PgTable } from "drizzle-orm/pg-core";
+import type { PgTable, PgView } from "drizzle-orm/pg-core";
 
 import { requireColumn } from "./columns.ts";
 import { compare } from "./filters.ts";
-import type { GridDatabase } from "./paginate.ts";
+import type { PgDb } from "./paginate.ts";
 
 export async function drizzleRow(
-  db: GridDatabase,
-  table: PgTable,
+  db: PgDb,
+  table: PgTable | PgView,
   def: BaseGridDef,
   key: string,
 ): Promise<GridRow | null> {

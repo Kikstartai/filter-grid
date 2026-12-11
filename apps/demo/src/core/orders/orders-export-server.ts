@@ -1,7 +1,6 @@
 import "server-only";
 
 import {
-  CSV_TYPE,
   decodeQuery,
   encodeCsv,
   getField,
@@ -15,13 +14,14 @@ import { drizzlePaginate } from "@kikstart/filter-grid-drizzle/pg";
 
 import { getReaderDb } from "@/lib/db/drizzle";
 import { orders } from "@/lib/db/schema";
-import { answerGridProblem } from "@/lib/grid-route";
 
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 
 export const ORDERS_EXPORT_LIMIT = PAGE_LIMIT_MAX;
 
-async function exportOrdersCsv(params: URLSearchParams): Promise<string> {
+export async function exportOrdersCsv(
+  params: URLSearchParams,
+): Promise<string> {
   const query = decodeQuery(ORDERS_GRID_DEF, params);
   const problem = validateUserQuery(
     ORDERS_GRID_DEF,
@@ -50,13 +50,4 @@ async function exportOrdersCsv(params: URLSearchParams): Promise<string> {
     throw new SourceError("export_too_large", { limit: ORDERS_EXPORT_LIMIT });
   }
   return encodeCsv(fields, page.rows);
-}
-
-export async function answerOrdersExport(request: Request): Promise<Response> {
-  try {
-    const text = await exportOrdersCsv(new URL(request.url).searchParams);
-    return new Response(text, { headers: { "content-type": CSV_TYPE } });
-  } catch (error) {
-    return answerGridProblem(error, request.signal.aborted);
-  }
 }

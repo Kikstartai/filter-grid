@@ -4,12 +4,10 @@ import type { ReactNode } from "react";
 
 import {
   readGridQuery,
-  type GridRow,
   type GridFunctions,
   type PageResult,
-  writeRowsRequestToUrl,
+  rowsQueryToSearchParams,
 } from "@kikstart/filter-grid";
-import { fetchGridRead } from "@/lib/grid-fetch";
 import { GRID_SERVER_MESSAGES } from "@/lib/grid-messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
@@ -19,18 +17,20 @@ import {
 } from "./storefront-grid-def";
 
 const STOREFRONT_FUNCTIONS: GridFunctions = {
-  getRows: (request, signal) =>
-    fetchGridRead<PageResult>(
-      "/api/storefront/rows",
-      writeRowsRequestToUrl(request),
-      signal,
-    ),
-  getRow: (key, signal) =>
-    fetchGridRead<GridRow | null>(
-      "/api/storefront/row",
-      new URLSearchParams({ key }),
-      signal,
-    ),
+  getRows: async (query, signal) => {
+    const response = await fetch(
+      `/api/storefront/rows?${rowsQueryToSearchParams(query)}`,
+      { signal },
+    );
+    return response.json();
+  },
+  getRow: async (key, signal) => {
+    const response = await fetch(
+      `/api/storefront/row?${new URLSearchParams({ key })}`,
+      { signal },
+    );
+    return response.json();
+  },
 };
 
 interface StorefrontProviderProps {

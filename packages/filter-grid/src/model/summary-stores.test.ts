@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createGridSource, type RowsRequest } from "./data-source.ts";
+import { createGridSource, type RowsQuery } from "./data-source.ts";
 import type { GridRow } from "./grid-def.ts";
 import { settle, TEST_DEF } from "./grid-def.fixture.ts";
 import { createMemorySource } from "./memory-source.ts";
@@ -18,7 +18,7 @@ const ROWS: GridRow[] = [
 describe("the summary stores on a server source", () => {
   test("with the count and totals shown, a filter change is one getRows call that asks for both", async () => {
     const memory = createMemorySource(TEST_DEF, ROWS);
-    const requests: RowsRequest[] = [];
+    const requests: RowsQuery[] = [];
     const source = createGridSource(TEST_DEF, {
       ...memory,
       getRows: (request, signal) => {
@@ -59,7 +59,7 @@ describe("the summary stores on a server source", () => {
 });
 
 interface Asked {
-  request: RowsRequest;
+  request: RowsQuery;
   signal: AbortSignal;
 }
 
@@ -73,7 +73,7 @@ function hang(signal: AbortSignal): Promise<never> {
 
 function openSummaries(
   getRows: (
-    request: RowsRequest,
+    request: RowsQuery,
     signal: AbortSignal,
     memory: ReturnType<typeof createMemorySource>,
   ) => ReturnType<ReturnType<typeof createMemorySource>["getRows"]>,
@@ -156,7 +156,7 @@ describe("the summary stores' requests", () => {
   });
 
   test("a first page that leaves out the count it was asked for falls back to the summary's own read", async () => {
-    const asked: RowsRequest[] = [];
+    const asked: RowsQuery[] = [];
     const { query, count } = openSummaries(async (request, signal, memory) => {
       asked.push(request);
       const answer = await memory.getRows(request, signal);
@@ -189,7 +189,7 @@ describe("the summary stores' requests", () => {
 
 describe("the summary stores' carried part", () => {
   test("a count the first page carries is dropped when the summaries were invalidated while the page was asked", async () => {
-    const asked: RowsRequest[] = [];
+    const asked: RowsQuery[] = [];
     let release: () => void = () => undefined;
     const { query, count, invalidate } = openSummaries(
       async (request, signal, memory) => {

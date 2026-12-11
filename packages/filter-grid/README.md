@@ -22,7 +22,7 @@ import {
 } from "@kikstart/filter-grid";
 
 const functions: GridFunctions = {
-  getRows: async (request, signal) => listOrders(request, signal),
+  getRows: async (query, signal) => listOrders(query, signal),
 };
 
 const source = createGridSource(ORDERS_GRID_DEF, functions);

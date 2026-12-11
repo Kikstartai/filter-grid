@@ -1,19 +1,19 @@
 import type {
   GroupLevel,
-  RowsAnswer,
+  RowsResult,
   RowsPage,
   Summary,
   TotalResult,
 } from "@kikstart/filter-grid";
 
-export function toRowsPage(answer: RowsAnswer): RowsPage {
+export function toRowsPage(answer: RowsResult): RowsPage {
   if ("groups" in answer) {
     throw new Error("expected a page of rows, got a group level");
   }
   return answer;
 }
 
-export function toGroupLevel(answer: RowsAnswer): GroupLevel {
+export function toGroupLevel(answer: RowsResult): GroupLevel {
   if (!("groups" in answer)) {
     throw new Error("expected a group level, got a page of rows");
   }

@@ -86,7 +86,8 @@ for (const size of [
       await expect(
         switcher(page).getByRole("radio", { name: "List" }),
       ).toBeChecked();
-      await expect(page).not.toHaveURL(/edit=1/);
+      await expect(page.locator("[data-card]").first()).toBeVisible();
+      await expect(page.locator("[data-part=grid]")).toHaveCount(0);
     });
 
     test("journey 5: the old layout key is ignored and the default view type shows", async ({

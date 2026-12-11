@@ -5,9 +5,9 @@ import { callGrid } from "../db/grid-call";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { getSqlExecutor } from "../src/lib/pg-executor";
 
-export const ORDERS_ROWS_PATH = `${new URL(process.env.NEXT_PUBLIC_FILTER_GRID_DATA_API_URL ?? "http://data.api/rest/v1").pathname}/${"orders_grid"}`;
+export const ORDERS_ROWS_PATH = "/api/orders/rows";
 
-// The browser reads the orders from the Data API; a test checks it against the SQL source on the same table, on a pool with a longer timeout.
+// The browser reads the orders through the demo's GET routes; a test checks it against the SQL reads on the same table, on a pool with a longer timeout.
 async function call(path: string): Promise<unknown> {
   const answer = await callGrid(
     ORDERS_SERVER_DEF,
@@ -20,7 +20,7 @@ async function call(path: string): Promise<unknown> {
 }
 
 export function isOrdersRead(url: string): boolean {
-  return new URL(url).pathname === ORDERS_ROWS_PATH;
+  return new URL(url).pathname.startsWith("/api/orders/");
 }
 
 // The application refuses with a raised code and its params as the detail, which is how the demo's move functions answer too.

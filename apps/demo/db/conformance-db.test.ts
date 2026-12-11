@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 
 import {
@@ -14,6 +15,7 @@ import {
   CONFORMANCE_GROUP_DEF,
   CONFORMANCE_TIME_ZONE,
   isWriteCase,
+  type ConformanceCase,
   resolveConformanceResult,
   runConformanceCase,
 } from "../src/lib/grid-conformance";
@@ -36,6 +38,8 @@ import {
   type SqlGridDef,
 } from "../src/lib/grid-sql";
 
+import { conformance } from "../src/lib/db/schema";
+import { drizzleRows } from "../src/lib/grid-drizzle/drizzle-rows";
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 import {
@@ -70,6 +74,7 @@ let execute: SqlExecutor;
 let source: DataSource;
 let viaFunctions: DataSource;
 let grouped: DataSource;
+let viaDrizzle: DataSource;
 
 // The generated functions answer as PostgREST would call them: the argument as one jsonb, a raised refusal as its code with its params as JSON in the detail.
 function createFunctionClient(): PostgrestClient {
@@ -174,6 +179,16 @@ beforeAll(async () => {
   source = createGridSource(DEF, functions, {
     timeZone: CONFORMANCE_TIME_ZONE,
   });
+  const db = drizzle({ client: pool });
+  viaDrizzle = createGridSource(
+    DEF,
+    {
+      ...functions,
+      getRows: (request) =>
+        drizzleRows(db, conformance, CONFORMANCE_DEF, request),
+    },
+    { timeZone: CONFORMANCE_TIME_ZONE },
+  );
   const called = createFunctionClient();
   viaFunctions = createGridSource(
     DEF,
@@ -210,6 +225,29 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.end();
+});
+
+// A rows case reads pages, the count and the totals, with no group, lane, option, single row or write.
+function isRowsCase(item: ConformanceCase): boolean {
+  return (
+    !isWriteCase(item) &&
+    !item.options &&
+    !item.row &&
+    item.key === undefined &&
+    !item.laneCounts &&
+    !item.laneRows &&
+    !item.groups
+  );
+}
+
+describe("the Drizzle path conforms on rows", () => {
+  for (const item of CONFORMANCE_CASES.filter(isRowsCase)) {
+    test(item.name, async () => {
+      expect(await runConformanceCase(viaDrizzle, item)).toEqual(
+        resolveConformanceResult(item),
+      );
+    });
+  }
 });
 
 describe("the SQL source conforms", () => {

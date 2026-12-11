@@ -8,8 +8,8 @@ import {
   type GridRow,
   type GridFunctions,
   type PageResult,
-  type Problem,
 } from "@kikstart/filter-grid";
+import { fetchGridRead } from "@/lib/grid-fetch";
 import { GRID_SERVER_MESSAGES } from "@/lib/grid-messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
@@ -18,29 +18,19 @@ import {
   STOREFRONT_PAGE_SIZE,
 } from "./storefront-grid-def";
 
-async function readStorefront<T>(
-  read: "rows" | "row",
-  params: URLSearchParams,
-  signal: AbortSignal,
-): Promise<T | Problem> {
-  const response = await fetch(`/api/storefront/${read}?${params}`, {
-    signal,
-  });
-  if (!response.headers.get("content-type")?.includes("application/json")) {
-    return { code: "request_failed", params: {} };
-  }
-  return (await response.json()) as T | Problem;
-}
-
 const STOREFRONT_FUNCTIONS: GridFunctions = {
   getRows: (request, signal) =>
-    readStorefront<PageResult>(
-      "rows",
+    fetchGridRead<PageResult>(
+      "/api/storefront/rows",
       encodeQuery(STOREFRONT_GRID_DEF, request),
       signal,
     ),
   getRow: (key, signal) =>
-    readStorefront<GridRow | null>("row", new URLSearchParams({ key }), signal),
+    fetchGridRead<GridRow | null>(
+      "/api/storefront/row",
+      new URLSearchParams({ key }),
+      signal,
+    ),
 };
 
 interface StorefrontProviderProps {

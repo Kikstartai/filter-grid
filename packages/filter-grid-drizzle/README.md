@@ -32,6 +32,7 @@ return toPage(ORDERS_GRID_DEF, request, rows, limit);
 - `buildFilters` refuses a request the def cannot answer (an unknown field, an operator its field does not take, a value past a cap, a period not yet literal) with a `SourceError`, and builds the filters, joined by OR under Match any.
 - `buildSearch` matches each word against the def's search fields; `buildSorts` orders by the sort and then the row key; `buildCursor` reads the cursor `toPage` wrote, blanks included.
 - A text column the grid sorts or groups by needs a code-point collation (`COLLATE pg_c_utf8` or `"C"`), the order the memory source sorts by.
+- A date or datetime column is declared with `mode: "string"` (and a numeric one with `mode: "number"`), so a row holds the wire value a page and its cursor carry, not a JS `Date`.
 - `drizzlePaginate` answers a whole `getRows` request (a page, or a group level, with the count and totals it asks for); `drizzleLanes` answers every lane's count and first page in one; `drizzleOptions` answers an open field's options, from a lookup table when the application names one; `drizzleRow` reads one row by key. Each takes the database, the table, the def and the request; transitions and writes stay the application's.
 - `drizzleOptions` compares labels with `collate "pg_c_utf8"`, since a lookup label is built text with no column collation.
 - The memory source and the Drizzle builders are held to the same answers by conformance; an application's own queries outside the builders may drift.

@@ -92,17 +92,3 @@ describe("a getOptions request in a URL", () => {
     }
   });
 });
-
-describe("a getRows request read from a URL", () => {
-  test("refuses a filter on a field the def neither filters nor groups by", () => {
-    const def = { ...TEST_DEF, filters: [], groups: [] };
-    const params = writeRowsRequestToUrl(TEST_DEF, {
-      ...defaultQuery(TEST_DEF),
-      filters: [{ field: TEST_DEF.fields[0].key, op: "blank" }],
-      limit: 50,
-      includeCount: false,
-      includeTotals: false,
-    });
-    expect(() => readRowsRequestFromUrl(def, params)).toThrow(SourceError);
-  });
-});

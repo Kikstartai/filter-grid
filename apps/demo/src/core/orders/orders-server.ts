@@ -3,6 +3,7 @@ import "server-only";
 import {
   defaultQuery,
   DEFAULT_PAGE_SIZE,
+  hasLiteralFilter,
   readGridQuery,
   type PageResult,
 } from "@kikstart/filter-grid";
@@ -13,7 +14,7 @@ import { orders } from "@/lib/db/schema";
 
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 
-// The board, a grouped table and a period (which needs the browser's today and zone) read their own first answer, and so does a query the database refuses, so the browser shows its problem.
+// The board, a grouped table and a literal filter (a period or a day, which needs the browser's today and zone) read their own first answer, and so does a query the database refuses, so the browser shows its problem.
 export async function readFirstOrdersPage(
   queryString: string,
 ): Promise<PageResult | undefined> {
@@ -24,7 +25,7 @@ export async function readFirstOrdersPage(
   if (
     query.viewType === "board" ||
     query.group.length > 0 ||
-    query.filters.some((filter) => filter.op === "in_period")
+    hasLiteralFilter(ORDERS_GRID_DEF, query)
   ) {
     return undefined;
   }

@@ -293,6 +293,7 @@ export {
   validateUserQuery,
 } from "./model/query-actions.ts";
 export {
+  hasLiteralFilter,
   listUserCapabilities,
   toLiteralQuery,
 } from "./model/literal-filters.ts";

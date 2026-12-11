@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { isPointBounds, toFilterBounds } from "./condition.ts";
 import { compareDecimal, decimalOf, toDecimal } from "./decimal.ts";
 import {
   convertFilter,
@@ -72,10 +71,6 @@ const TAGS: BaseFieldDef = {
 
 const END = "2026-03-03T23:59:59.999999Z";
 
-function closed(min: string | null, max: string | null) {
-  return { min, max, minOpen: false, maxOpen: false, outside: false };
-}
-
 function list(
   field: BaseFieldDef,
   op: ListFilter["op"],
@@ -83,74 +78,6 @@ function list(
 ): ListFilter {
   return { field: field.key, op, values };
 }
-
-describe("the bounds of a compared filter", () => {
-  test("a number keeps its value on each side the operator names", () => {
-    const at = (filter: Filter) => toFilterBounds(filter);
-    expect(at({ field: "size", op: "eq", value: "5" })).toEqual(
-      closed("5", "5"),
-    );
-    expect(at({ field: "size", op: "neq", value: "5" })).toEqual({
-      ...closed("5", "5"),
-      outside: true,
-    });
-    expect(at({ field: "size", op: "gt", value: "5" })).toEqual({
-      ...closed("5", null),
-      minOpen: true,
-    });
-    expect(at({ field: "size", op: "gte", value: "5" })).toEqual(
-      closed("5", null),
-    );
-    expect(at({ field: "size", op: "lt", value: "9" })).toEqual({
-      ...closed(null, "9"),
-      maxOpen: true,
-    });
-    expect(at({ field: "size", op: "lte", value: "9" })).toEqual(
-      closed(null, "9"),
-    );
-    expect(at({ field: "size", op: "between", min: "5", max: "9" })).toEqual(
-      closed("5", "9"),
-    );
-    expect(
-      at({ field: "size", op: "not_between", min: "5", max: "9" }),
-    ).toEqual({ ...closed("5", "9"), outside: true });
-  });
-
-  test("an operator that compares nothing has no bounds", () => {
-    expect(toFilterBounds({ field: "size", op: "blank" })).toBeNull();
-    expect(toFilterBounds(list(STATUS, "in", ["open"]))).toBeNull();
-    expect(
-      toFilterBounds({ field: "due", op: "in_period", period: "today" }),
-    ).toBeNull();
-    expect(
-      toFilterBounds({ field: "name", op: "contains", value: "a" }),
-    ).toBeNull();
-  });
-
-  test("an instant on a datetime and a day on a date are taken as they are", () => {
-    const instant = "2026-03-03T10:00:00Z";
-    expect(
-      toFilterBounds({
-        field: "created_at",
-        op: "eq",
-        value: instant,
-      }),
-    ).toEqual(closed(instant, instant));
-    expect(
-      toFilterBounds({
-        field: "due",
-        op: "gt",
-        value: "2026-03-03",
-      }),
-    ).toEqual({ ...closed("2026-03-03", null), minOpen: true });
-  });
-
-  test("a point is one value on both sides", () => {
-    expect(isPointBounds(closed("5", "5"))).toBe(true);
-    expect(isPointBounds(closed("5", "9"))).toBe(false);
-    expect(isPointBounds(closed(null, null))).toBe(false);
-  });
-});
 
 describe("the wire form of a bound", () => {
   test("an instant reads back as its day", () => {

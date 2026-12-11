@@ -6,6 +6,7 @@ import {
   type BaseGridDef,
   type Filter,
   type QueryState,
+  normalizePageLimit,
 } from "@kikstart/filter-grid";
 import { and, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -27,7 +28,6 @@ import {
   drizzleOptions,
   drizzlePaginate,
   drizzleRow,
-  normalizePageLimit,
   toPage,
 } from "./pg.ts";
 import { encodeCursor } from "./pg/page.ts";

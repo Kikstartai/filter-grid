@@ -63,33 +63,38 @@ describe("entry points", () => {
 });
 
 describe("the core index", () => {
-  test("offers the read builders and paging a server source shares with the memory source", async () => {
+  test("offers the request rules a server source shares with the memory source, and no query plan", async () => {
     const core: Record<string, unknown> = await import("./index.ts");
     for (const name of [
-      "buildRowsQuery",
-      "buildCountQuery",
-      "buildTotalsQuery",
-      "buildGroupsQuery",
-      "buildLaneCountsQuery",
-      "buildLaneRowsQuery",
-      "buildOptionsQuery",
-      "buildRowQuery",
-      "toPageResult",
-      "toLanePages",
-      "toLaneCounts",
-      "toLanesAnswer",
-      "toTotalResults",
-      "toBucketValue",
+      "normalizeOptionRequest",
+      "normalizeLaneRequest",
+      "getRequestedRowKey",
       "selectOptions",
+      "readRowsRequestFromUrl",
+      "readLanesRequestFromUrl",
       "PAGE_LIMIT_MAX",
+      "GROUP_LIMIT",
+      "GROUP_KEEP_ORDER",
       "listOrderKeys",
       "validateRead",
-      "encodeCursor",
-      "decodeCursor",
       "isCursorValue",
-      "toNextCursor",
+      "toWireRows",
     ]) {
       expect(core[name]).toBeDefined();
+    }
+    for (const name of [
+      "buildQueryCondition",
+      "buildRowsQuery",
+      "buildRowQuery",
+      "toPageResult",
+      "toLanesAnswer",
+      "toGroupsResult",
+      "createConditionTest",
+      "encodeCursor",
+      "decodeCursor",
+      "toNextCursor",
+    ]) {
+      expect(core[name]).toBeUndefined();
     }
   });
 

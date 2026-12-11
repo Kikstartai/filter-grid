@@ -7,7 +7,7 @@ import { getSortField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { isPlannedMove, MOVE_WRITES_MAX } from "./move-check.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
-import { PAGE_LIMIT_MAX } from "./query-object.ts";
+import { PAGE_LIMIT_MAX } from "./paging.ts";
 import { planRowMove } from "./row-move.ts";
 import type { DataSource } from "./data-source.ts";
 import {

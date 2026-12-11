@@ -9,7 +9,7 @@ import {
 import { getRowKey, MOVE_WRITES_MAX, readMoveRowKey } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { toWireKey } from "./wire-value.ts";
-import { PAGE_LIMIT_MAX } from "./query-object.ts";
+import { PAGE_LIMIT_MAX } from "./paging.ts";
 import type { QueryState } from "./query-state.ts";
 import type { RowStore } from "./row-store.ts";
 import {

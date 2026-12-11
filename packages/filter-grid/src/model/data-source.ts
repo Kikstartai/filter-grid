@@ -13,7 +13,7 @@ import { validateGridDef } from "./grid-def-validate.ts";
 import { withLiteralFilters } from "./literal-source.ts";
 import { createRowMatch } from "./match-row.ts";
 import { isProblem, SourceError, type Problem } from "./problems.ts";
-import { GROUP_LIMIT } from "./query-object.ts";
+import { GROUP_LIMIT } from "./groups.ts";
 import { normalizeOptionRequest, selectOptions } from "./option-search.ts";
 import type { QueryState } from "./query-state.ts";
 import type { MoveWrite } from "./reorder.ts";

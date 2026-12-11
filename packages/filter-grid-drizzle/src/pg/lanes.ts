@@ -5,6 +5,7 @@ import {
   type LanesAnswer,
   type LanesRequest,
   type QueryState,
+  normalizePageLimit,
 } from "@kikstart/filter-grid";
 import { and, count, sql, type SQL } from "drizzle-orm";
 import { getTableColumns } from "drizzle-orm";
@@ -13,7 +14,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { param, requireColumn } from "./columns.ts";
 import { buildFilters, buildSearch } from "./filters.ts";
 import { buildSorts } from "./order.ts";
-import { normalizePageLimit, toPage } from "./page.ts";
+import { toPage } from "./page.ts";
 import type { GridDatabase } from "./paginate.ts";
 
 // Each lane reads its own ordered page, one row past the limit, through a lateral join, so no lane reads more than that; the row number keeps each lane's order through the join, and a name with # cannot be a field's.

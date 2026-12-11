@@ -1,4 +1,4 @@
-import type { DataSource, GroupHeader, GroupsResult } from "./data-source.ts";
+import type { DataSource, GroupHeader } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getField,
@@ -7,6 +7,7 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
+  type SortDirection,
 } from "./grid-def.ts";
 import { type Filter, type QueryState } from "./query-state.ts";
 import { createAbortable, isAbort, type LoadStatus } from "./load.ts";
@@ -16,15 +17,75 @@ import { isValidTextValue } from "./query-validate.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { createStore } from "./store.ts";
-import {
-  BLANK_GROUP,
-  compareBuckets,
-  GROUP_KEEP_ORDER,
-  GROUP_LIMIT,
-  type GroupsQuery,
-} from "./query-object.ts";
+import { compareCellValues, readCellValue } from "./cell-value.ts";
+import type { NullsPlacement } from "./paging.ts";
+import { compareText } from "./text-order.ts";
 
-export { BLANK_GROUP, GROUP_KEEP_ORDER, GROUP_LIMIT };
+export const GROUP_LIMIT = 200;
+export const BLANK_GROUP = "_empty";
+
+export interface CountOrder {
+  by: "count";
+  direction: SortDirection;
+}
+
+export interface ValueOrder {
+  by: "value";
+  direction: SortDirection;
+  nulls: NullsPlacement;
+}
+
+export type BucketOrder = CountOrder | ValueOrder;
+
+// Groups rank the largest first, ties by value in the field's own sort order, the blank bucket after every value.
+export const GROUP_KEEP_ORDER: BucketOrder[] = [
+  { by: "count", direction: "desc" },
+  { by: "value", direction: "asc", nulls: "last" },
+];
+
+export interface Bucket {
+  value: string;
+  count: number;
+}
+
+// The blank bucket stands where the term's nulls put it, whatever the direction; values compare as a sort on the field compares them.
+function compareBucketValues(
+  field: BaseFieldDef | null,
+  key: ValueOrder,
+  a: string,
+  b: string,
+): number {
+  if (a === BLANK_GROUP || b === BLANK_GROUP) {
+    const last = Number(a === BLANK_GROUP) - Number(b === BLANK_GROUP);
+    return key.nulls === "last" ? last : -last;
+  }
+  const valued = field !== null && field.type !== "array";
+  const left = valued ? readCellValue(field, a) : null;
+  const right = valued ? readCellValue(field, b) : null;
+  const sign = key.direction === "asc" ? 1 : -1;
+  if (left === null || right === null) {
+    return compareText(a, b) * sign;
+  }
+  return compareCellValues(left, right) * sign;
+}
+
+export function compareBuckets(
+  order: BucketOrder[],
+  field: BaseFieldDef | null,
+): (a: Bucket, b: Bucket) => number {
+  return (a, b) => {
+    for (const key of order) {
+      const by =
+        key.by === "count"
+          ? (a.count - b.count) * (key.direction === "asc" ? 1 : -1)
+          : compareBucketValues(field, key, a.value, b.value);
+      if (by !== 0) {
+        return Math.sign(by);
+      }
+    }
+    return 0;
+  };
+}
 
 export const GROUP_PAGE_SIZE = 50;
 
@@ -116,34 +177,6 @@ export function toGroupValue(
     return null;
   }
   return text;
-}
-
-export interface GroupBucket {
-  value: string;
-  raw: GridValue | undefined;
-  label: string | null;
-  count: number;
-  sums: Record<string, number>;
-}
-
-// Every source ranks its buckets and cuts them first, as the database does, and only then drops a value that heads no group; sortGroups puts the kept ones in display order.
-export function toGroupsResult(
-  query: Pick<GroupsQuery, "order" | "limit">,
-  field: BaseFieldDef | null,
-  buckets: GroupBucket[],
-): GroupsResult {
-  const ranked = [...buckets].sort(compareBuckets(query.order, field));
-  return {
-    groups: ranked.slice(0, query.limit).flatMap((bucket) => {
-      const value = toGroupValue(field, bucket.raw);
-      if (value === null) {
-        return [];
-      }
-      const { label, count, sums } = bucket;
-      return [{ value, label, count, sums }];
-    }),
-    truncated: ranked.length > query.limit,
-  };
 }
 
 export function sortGroups(

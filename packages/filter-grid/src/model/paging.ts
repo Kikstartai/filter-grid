@@ -1,14 +1,11 @@
 import { isReadableQuery } from "./capabilities.ts";
 import {
-  getField,
   getSortField,
   holdsText,
   isNumberType,
-  readRowKey,
   resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
-  type GridRow,
   type SortDirection,
 } from "./grid-def.ts";
 import { parseInstant } from "./instant.ts";
@@ -19,7 +16,6 @@ import {
   validateQueryValues,
 } from "./query-validate.ts";
 import type { QueryState } from "./query-state.ts";
-import { toWireValue } from "./wire-value.ts";
 
 export interface OrderKey {
   field: BaseFieldDef;
@@ -27,6 +23,9 @@ export interface OrderKey {
 }
 
 export type CursorValue = string | null;
+
+export const PAGE_LIMIT_DEFAULT = 200;
+export const PAGE_LIMIT_MAX = 1000;
 
 const CURSOR_TEXT_MAX = 2000;
 const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
@@ -95,46 +94,6 @@ export function validateRead(
   return null;
 }
 
-function encodeBase64Url(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join(
-    "",
-  );
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function decodeBase64Url(raw: string): string {
-  const binary = atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
-  return new TextDecoder().decode(
-    Uint8Array.from(binary, (char) => char.charCodeAt(0)),
-  );
-}
-
-export function encodeCursor(values: CursorValue[]): string {
-  return encodeBase64Url(JSON.stringify(values));
-}
-
-// A blank sort value is null in the cursor; the key, last, never is.
-export function decodeCursor(raw: string): CursorValue[] | null {
-  try {
-    const parsed: unknown = JSON.parse(decodeBase64Url(raw));
-    if (
-      !Array.isArray(parsed) ||
-      parsed.length < 1 ||
-      !parsed.every((part) => typeof part === "string" || part === null) ||
-      parsed[parsed.length - 1] === null
-    ) {
-      return null;
-    }
-    return parsed as CursorValue[];
-  } catch {
-    return null;
-  }
-}
-
 // A cursor holds what a source read from a row, which is wider than what a filter may be given: a float8 prints small and large numbers with an exponent, and a text value may be empty.
 export function isCursorValue(
   def: BaseGridDef,
@@ -156,15 +115,9 @@ export function isCursorValue(
   return isValidFieldValue(def, field.key, value);
 }
 
-export function toNextCursor(
-  def: BaseGridDef,
-  query: QueryState,
-  row: GridRow,
-): string {
-  const values = query.sort.map((sort): CursorValue => {
-    const field = getField(def, sort.field);
-    const value = field ? toWireValue(field, row[sort.field]) : row[sort.field];
-    return value === null || value === undefined ? null : String(value);
-  });
-  return encodeCursor([...values, readRowKey(def, row)]);
+export function normalizePageLimit(limit: number): number {
+  if (!Number.isFinite(limit) || limit < 1) {
+    return PAGE_LIMIT_DEFAULT;
+  }
+  return Math.min(Math.floor(limit), PAGE_LIMIT_MAX);
 }

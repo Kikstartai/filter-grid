@@ -27,22 +27,21 @@ import {
   resolveKeyField,
 } from "./grid-def.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
-import { listOrderTerms, validateRead } from "./paging.ts";
+import { listOrderTerms, normalizePageLimit, validateRead } from "./paging.ts";
 import type { QueryState } from "./query-state.ts";
 import { DEFAULT_EDIT_LIMIT } from "./edits.ts";
 import { evaluateEditChecks, normalizeCellEdits } from "./edit-check.ts";
 import { createFilterTest, createRowMatcher } from "./match-row.ts";
-import { toGroupValue } from "./groups.ts";
 import { listAllTransitions } from "./board.ts";
 import { sameFilters } from "./load.ts";
 import { SourceError, type Problem } from "./problems.ts";
 import {
   BLANK_GROUP,
-  clampPageLimit,
   compareBuckets,
   GROUP_KEEP_ORDER,
   GROUP_LIMIT,
-} from "./query-object.ts";
+  toGroupValue,
+} from "./groups.ts";
 import { normalizeLaneRequest } from "./lane-request.ts";
 import {
   createOptionTest,
@@ -307,7 +306,7 @@ function createRowsFunctions(
     return [...replaced.values()];
   };
   const readPage = (query: QueryState, limit: number): PageResult => {
-    const size = clampPageLimit(limit);
+    const size = normalizePageLimit(limit);
     const found = select(query);
     const start = query.cursor
       ? findFirstAfter(
@@ -375,7 +374,7 @@ function createRowsFunctions(
     const { asked, kept } = listLaneRows(query, lanes);
     const ordered =
       limit === 0 ? [] : orderRows(def, kept, listOrderTerms(def, query));
-    const size = clampPageLimit(limit);
+    const size = normalizePageLimit(limit);
     return {
       lanes: asked.lanes.map((lane) => {
         const inLane = ordered.filter(

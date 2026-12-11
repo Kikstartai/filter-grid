@@ -1,4 +1,3 @@
-import { normalizeOperand } from "./condition.ts";
 import { isLaneStepAllowed } from "./edits.ts";
 import {
   getField,
@@ -6,13 +5,20 @@ import {
   getReorderField,
   readRowKey,
   resolveKeyField,
+  type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
 } from "./grid-def.ts";
 import { SourceError } from "./problems.ts";
-import { PAGE_LIMIT_MAX } from "./query-object.ts";
+import { PAGE_LIMIT_MAX } from "./paging.ts";
+
 import { INTEGER, NUL, UUID } from "./query-validate.ts";
 import { ORDER_DIGITS, readRowRank, type MoveWrite } from "./reorder.ts";
+
+// A UUID has one canonical spelling, lowercase (RFC 9562), so every source compares that one.
+function normalizeOperand(field: BaseFieldDef, value: string): string {
+  return field.type === "id" ? value.toLowerCase() : value;
+}
 
 // The most writes core plans for one move, and so the longest list a source writes.
 export const MOVE_WRITES_MAX = PAGE_LIMIT_MAX;

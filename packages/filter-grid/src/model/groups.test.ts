@@ -22,9 +22,9 @@ import {
   toGroupFilter,
   toGroupKey,
   toGroupLayout,
-  toGroupsResult,
+  compareBuckets,
   toGroupValue,
-  type GroupBucket,
+  type Bucket,
   type GroupNode,
 } from "./groups.ts";
 import { matchesFilter } from "./match-row.ts";
@@ -202,23 +202,19 @@ describe("the query of one group", () => {
       { by: "count", direction: "desc" },
       { by: "value", direction: "asc", nulls: "last" },
     ]);
-    const bucket = (value: string, count: number): GroupBucket => ({
+    const bucket = (value: string, count: number): Bucket => ({
       value,
-      raw: value,
-      label: null,
       count,
-      sums: {},
     });
     const keep = (
       field: BaseFieldDef,
-      buckets: GroupBucket[],
+      buckets: Bucket[],
       limit: number,
     ): string[] =>
-      toGroupsResult(
-        { order: GROUP_KEEP_ORDER, limit },
-        field,
-        buckets,
-      ).groups.map((group) => group.value);
+      [...buckets]
+        .sort(compareBuckets(GROUP_KEEP_ORDER, field))
+        .slice(0, limit)
+        .map((group) => group.value);
     const text: BaseFieldDef = { key: "name", label: "Name", type: "text" };
     expect(
       keep(
@@ -231,10 +227,6 @@ describe("the query of one group", () => {
     const integer: BaseFieldDef = { key: "n", label: "N", type: "integer" };
     expect(keep(integer, tied, 2)).toEqual(["9", "10"]);
     expect(keep(text, tied, 2)).toEqual(["10", "100"]);
-    expect(
-      toGroupsResult({ order: GROUP_KEEP_ORDER, limit: 2 }, text, tied)
-        .truncated,
-    ).toBe(true);
   });
 });
 

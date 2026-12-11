@@ -14,6 +14,7 @@ import {
   type RowsRequest,
   type Summary,
   type SummaryIncludes,
+  normalizePageLimit,
 } from "@kikstart/filter-grid";
 import { and, count, desc, sql, sum, type SQL } from "drizzle-orm";
 import type {
@@ -25,7 +26,7 @@ import type {
 import { requireColumn } from "./columns.ts";
 import { buildFilters, buildSearch } from "./filters.ts";
 import { buildCursor, buildSorts } from "./order.ts";
-import { normalizePageLimit, toPage } from "./page.ts";
+import { toPage } from "./page.ts";
 
 // Any Drizzle Postgres database, whatever its driver and schema.
 export type GridDatabase = PgDatabase<

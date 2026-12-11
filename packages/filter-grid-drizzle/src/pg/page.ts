@@ -2,8 +2,6 @@ import {
   getField,
   isCursorValue,
   listOrderKeys,
-  PAGE_LIMIT_DEFAULT,
-  PAGE_LIMIT_MAX,
   readRowKey,
   SourceError,
   toWireRows,
@@ -75,14 +73,6 @@ function toNextCursor(def: BaseGridDef, query: QueryState, row: GridRow) {
     return value === null || value === undefined ? null : String(value);
   });
   return encodeCursor([...values, readRowKey(def, row)]);
-}
-
-// A page asks for at most PAGE_LIMIT_MAX rows, whatever the request says.
-export function normalizePageLimit(limit: number): number {
-  if (!Number.isFinite(limit) || limit < 1) {
-    return PAGE_LIMIT_DEFAULT;
-  }
-  return Math.min(Math.floor(limit), PAGE_LIMIT_MAX);
 }
 
 // A read fetches one row past the limit, so whether a next page exists is known without a count; each value takes its one form on a page.

@@ -2,7 +2,11 @@
 
 import { useEffect } from "react";
 
-import { GRID_VIEW_TYPES, type GridViewType } from "@kikstart/filter-grid";
+import {
+  GRID_VIEW_TYPES,
+  getViewTypeUrlName,
+  type GridViewType,
+} from "@kikstart/filter-grid";
 import { useFilterGridActions } from "@kikstart/filter-grid-react";
 
 const PHONE_QUERY = "(max-width: 640px)";
@@ -39,7 +43,9 @@ interface PhoneDefaultViewTypeProps {
 export function PhoneDefaultViewType({ viewType }: PhoneDefaultViewTypeProps) {
   const { setViewType } = useFilterGridActions();
   useEffect(() => {
-    const inUrl = new URLSearchParams(window.location.search).has("view-type");
+    const inUrl = new URLSearchParams(window.location.search).has(
+      getViewTypeUrlName(""),
+    );
     const picked = readPicked();
     if (inUrl || !matchMedia(PHONE_QUERY).matches) {
       return;

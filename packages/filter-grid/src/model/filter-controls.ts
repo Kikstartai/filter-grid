@@ -17,7 +17,7 @@ import {
 } from "./grid-filters.ts";
 import { isListField } from "./operators.ts";
 import type { QueryAction } from "./query-actions.ts";
-import { buildFieldOptionsQuery, selectOptions } from "./query-object.ts";
+import { normalizeFieldOptionRequest, selectOptions } from "./option-search.ts";
 import { TEXT_MAX_LENGTH } from "./query-state.ts";
 import { isValidSearchValue } from "./query-validate.ts";
 
@@ -179,7 +179,7 @@ export function listLocalOptions(
   text: string,
 ): FieldOption[] {
   return selectOptions(
-    buildFieldOptionsQuery(field, { query: text }),
+    normalizeFieldOptionRequest(field, { query: text }),
     field.options ?? [],
   );
 }

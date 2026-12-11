@@ -406,3 +406,14 @@ export function evaluateMoveChecks(
   runMoveChecks(context, "rows");
   return withKeys(context);
 }
+
+// A key that cannot name a row matches none, so a hand-typed link reads as not found rather than as a refusal.
+export function getRequestedRowKey(
+  def: BaseGridDef,
+  key: string,
+): string | null {
+  if (getMoveKeyType(def) === null) {
+    throw new SourceError("unsupported", { feature: "getRow" });
+  }
+  return getRowKey(def, key);
+}

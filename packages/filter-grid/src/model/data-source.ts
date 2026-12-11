@@ -13,11 +13,8 @@ import { validateGridDef } from "./grid-def-validate.ts";
 import { withLiteralFilters } from "./literal-source.ts";
 import { createRowMatch } from "./match-row.ts";
 import { isProblem, SourceError, type Problem } from "./problems.ts";
-import {
-  buildOptionsQuery,
-  GROUP_LIMIT,
-  selectOptions,
-} from "./query-object.ts";
+import { GROUP_LIMIT } from "./query-object.ts";
+import { normalizeOptionRequest, selectOptions } from "./option-search.ts";
 import type { QueryState } from "./query-state.ts";
 import type { MoveWrite } from "./reorder.ts";
 import { toWireRows, toWireValue } from "./wire-value.ts";
@@ -324,7 +321,7 @@ export function createGridSource(
       },
       // A field's declared options are the def's, so only a field the def leaves open reaches the application.
       getOptions: async (field, search, signal) => {
-        const asked = buildOptionsQuery(def, field, search);
+        const asked = normalizeOptionRequest(def, field, search);
         if (asked.fixed) {
           return selectOptions(asked, asked.fixed);
         }

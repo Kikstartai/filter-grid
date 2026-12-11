@@ -1,5 +1,3 @@
-import type { Condition } from "./condition.ts";
-import { buildRowQuery } from "./row-query.ts";
 import { CSV_TYPE, encodeCsv, listExportFields } from "./csv.ts";
 import type {
   GridFunctions,
@@ -20,11 +18,11 @@ import {
   getField,
   getReorderField,
   isManualOrderField,
-  listReadFields,
   type FieldOption,
   type BaseGridDef,
   type GridRow,
   type GridValue,
+  holdsText,
   listTotalFields,
   resolveKeyField,
 } from "./grid-def.ts";
@@ -33,30 +31,28 @@ import { listOrderTerms, validateRead } from "./paging.ts";
 import type { QueryState } from "./query-state.ts";
 import { DEFAULT_EDIT_LIMIT } from "./edits.ts";
 import { evaluateEditChecks, normalizeCellEdits } from "./edit-check.ts";
-import { createConditionTest, createRowMatcher } from "./match-row.ts";
-import { toGroupsResult } from "./groups.ts";
+import { createFilterTest, createRowMatcher } from "./match-row.ts";
+import { toGroupValue } from "./groups.ts";
 import { listAllTransitions } from "./board.ts";
 import { sameFilters } from "./load.ts";
 import { SourceError, type Problem } from "./problems.ts";
 import {
-  buildCountQuery,
-  buildGroupsQuery,
-  buildLaneCountsQuery,
-  buildLaneRowsQuery,
-  buildOptionsQuery,
+  BLANK_GROUP,
   clampPageLimit,
-  selectOptions,
-  createOptionTest,
-  toBucketValue,
-  toLaneCounts,
-  toLanePages,
-  toLanesAnswer,
-  type BucketKey,
-  type GroupsQuery,
-  type OptionsQuery,
+  compareBuckets,
+  GROUP_KEEP_ORDER,
+  GROUP_LIMIT,
 } from "./query-object.ts";
+import { normalizeLaneRequest } from "./lane-request.ts";
+import {
+  createOptionTest,
+  normalizeOptionRequest,
+  selectOptions,
+  type OptionRequest,
+} from "./option-search.ts";
 import {
   evaluateMoveChecks,
+  getRequestedRowKey,
   isMoveWriteChange,
   normalizeMoveKey,
   readMoveRowKey,
@@ -83,12 +79,12 @@ function readOptionText(row: GridRow, key: string): string | null {
 }
 
 // The options a source reads off its rows: each value once, from the rows whose label matches, labelled by the smallest of those labels in text order, as a SQL min() picks.
-function listRowOptions(query: OptionsQuery, rows: GridRow[]): FieldOption[] {
-  const isKept = createOptionTest(query);
+function listRowOptions(asked: OptionRequest, rows: GridRow[]): FieldOption[] {
+  const isKept = createOptionTest(asked);
   const labels = new Map<string, string>();
   for (const row of rows) {
-    const value = readOptionText(row, query.field);
-    const label = readOptionText(row, query.label);
+    const value = readOptionText(row, asked.field.key);
+    const label = readOptionText(row, asked.labelField);
     if (value === null || label === null || !isKept({ value, label })) {
       continue;
     }
@@ -118,14 +114,11 @@ function sumRows(fields: string[], rows: GridRow[]): DecimalSums {
   return sums;
 }
 
-function readGroupCell(key: BucketKey, row: GridRow) {
-  const value = row[key.field] ?? null;
-  return key.emptyIsBlank && value === "" ? null : value;
-}
-
-function readGroupLabel(key: BucketKey, members: GridRow[]): string | null {
-  const { label } = key;
-  if (label === null) {
+function readGroupLabel(
+  label: string | undefined,
+  members: GridRow[],
+): string | null {
+  if (label === undefined) {
     return null;
   }
   return members.reduce<string | null>((least, row) => {
@@ -141,32 +134,52 @@ interface Grouped {
   members: GridRow[];
 }
 
+// The groups are ranked and cut first, as the database does, and only then is a value that heads no group dropped.
 function listMemoryGroups(
   def: BaseGridDef,
-  query: GroupsQuery,
+  key: string,
   rows: GridRow[],
 ): GroupsResult {
-  const key = query.by;
-  const field = getField(def, key.field);
+  const field = getField(def, key);
+  if (!field) {
+    throw new SourceError("unknown_field", { field: key });
+  }
+  const emptyIsBlank = holdsText(field);
+  const sums = listTotalFields(def).map((total) => total.key);
   const grouped = new Map<string, Grouped>();
   for (const row of rows) {
-    const raw = readGroupCell(key, row);
-    const bucket = toBucketValue(key, raw);
+    const cell = row[key] ?? null;
+    const raw = emptyIsBlank && cell === "" ? null : cell;
+    const bucket = raw === null ? BLANK_GROUP : String(raw);
     const group = grouped.get(bucket) ?? { raw, members: [] };
     group.members.push(row);
     grouped.set(bucket, group);
   }
-  return toGroupsResult(
-    query,
-    field,
-    [...grouped].map(([value, { raw, members }]) => ({
+  const ranked = [...grouped]
+    .map(([value, { raw, members }]) => ({
       value,
       raw,
-      label: readGroupLabel(key, members),
       count: members.length,
-      sums: toSumNumbers(sumRows(query.sums, members)),
-    })),
-  );
+      members,
+    }))
+    .sort(compareBuckets(GROUP_KEEP_ORDER, field));
+  return {
+    groups: ranked.slice(0, GROUP_LIMIT).flatMap(({ raw, count, members }) => {
+      const value = toGroupValue(field, raw);
+      if (value === null) {
+        return [];
+      }
+      return [
+        {
+          value,
+          label: readGroupLabel(field.lookup?.labelField, members),
+          count,
+          sums: toSumNumbers(sumRows(sums, members)),
+        },
+      ];
+    }),
+    truncated: ranked.length > GROUP_LIMIT,
+  };
 }
 
 // The rows are in the cursor's order, so the test is false and then true over them, and its first true row is found by halving.
@@ -222,7 +235,6 @@ function createRowsFunctions(
   const transitions = options.transitions ?? listAllTransitions(def);
   const rules = { editable: options.editable ?? [], transitions };
   const reorderField = getReorderField(def)?.key;
-  const readFields = listReadFields(def);
   const placeRows = (given: GridRow[]) =>
     reorderField === undefined
       ? given
@@ -234,8 +246,6 @@ function createRowsFunctions(
     throw new SourceError(problem.code, problem.params);
   }
   let matched: Selection | null = null;
-  const keep = (where: Condition, from: GridRow[] = rows) =>
-    from.filter(createConditionTest(readFields, where));
   const requireReadable = (query: QueryState) => {
     const refused = validateRead(def, query);
     if (refused) {
@@ -340,36 +350,62 @@ function createRowsFunctions(
         : {}),
     };
   };
-  const readLaneCounts = (query: QueryState, lanes: string[]) => {
-    const counted = buildLaneCountsQuery(def, query, lanes);
-    const tally = new Map<string, number>();
-    for (const row of keep(counted.where)) {
-      const lane = String(row[counted.lane] ?? "");
-      tally.set(lane, (tally.get(lane) ?? 0) + 1);
-    }
-    return toLaneCounts(counted, tally);
+  const listLaneRows = (query: QueryState, lanes: string[]) => {
+    const asked = normalizeLaneRequest(def, query, lanes);
+    const laneQuery = {
+      ...asked.query,
+      filters: [asked.laneFilter],
+      search: null,
+    };
+    requireReadable(asked.query);
+    requireReadable(laneQuery);
+    const inLane = createFilterTest(asked.lane, asked.laneFilter);
+    const kept = rows.filter(
+      (row) => createRowMatcher(def, asked.query)(row) && inLane(row),
+    );
+    return { asked, kept };
   };
-  const readLaneRows = (query: QueryState, lanes: string[], limit: number) => {
-    const read = buildLaneRowsQuery(def, query, lanes, limit);
-    const byLane = new Map<string, GridRow[]>();
-    for (const row of orderRows(def, keep(read.where), read.order)) {
-      const lane = String(row[read.lane] ?? "");
-      const held = byLane.get(lane) ?? [];
-      if (held.length <= read.limit) {
-        held.push(row);
-        byLane.set(lane, held);
-      }
-    }
-    return toLanePages(def, query, read, byLane);
+  const getLanes: MemoryFunctions["getLanes"] = async ({
+    lanes,
+    limit,
+    includeCounts,
+    includeTransitions,
+    ...query
+  }) => {
+    const { asked, kept } = listLaneRows(query, lanes);
+    const ordered =
+      limit === 0 ? [] : orderRows(def, kept, listOrderTerms(def, query));
+    const size = clampPageLimit(limit);
+    return {
+      lanes: asked.lanes.map((lane) => {
+        const inLane = ordered.filter(
+          (row) => String(row[asked.lane.key] ?? "") === lane,
+        );
+        const page = inLane.slice(0, size);
+        const last = page[page.length - 1];
+        const count = kept.filter(
+          (row) => String(row[asked.lane.key] ?? "") === lane,
+        ).length;
+        return {
+          lane,
+          rows: page,
+          nextCursor:
+            inLane.length > size && last
+              ? encodeMemoryCursor(def, query, last)
+              : null,
+          ...(includeCounts ? { count } : {}),
+        };
+      }),
+      ...(includeTransitions ? { transitions } : {}),
+    };
   };
   return {
     getRows: async ({ limit, includeCount, includeTotals, ...query }) => {
       requireReadable(query);
       const summary = readSummary(query, { includeCount, includeTotals });
       if (query.group.length > 0) {
-        const grouped = buildGroupsQuery(def, query);
         return {
-          ...listMemoryGroups(def, grouped, matching(query)),
+          ...listMemoryGroups(def, query.group[0], matching(query)),
           ...summary,
         };
       }
@@ -377,22 +413,15 @@ function createRowsFunctions(
         limit === 0 ? { rows: [], nextCursor: null } : readPage(query, limit);
       return { ...page, ...summary };
     },
-    getLanes: async ({
-      lanes,
-      limit,
-      includeCounts,
-      includeTransitions,
-      ...query
-    }) =>
-      toLanesAnswer(
-        lanes,
-        limit === 0 ? [] : readLaneRows(query, lanes, limit),
-        includeCounts ? readLaneCounts(query, lanes) : null,
-        includeTransitions ? transitions : null,
-      ),
-    getRow: async (key) => keep(buildRowQuery(def, key).where)[0] ?? null,
+    getLanes,
+    getRow: async (key) => {
+      const wanted = getRequestedRowKey(def, key);
+      return wanted === null
+        ? null
+        : (rows.find((row) => readMoveRowKey(def, row) === wanted) ?? null);
+    },
     getOptions: async (key, search) => {
-      const asked = buildOptionsQuery(def, key, search);
+      const asked = normalizeOptionRequest(def, key, search);
       return selectOptions(asked, asked.fixed ?? listRowOptions(asked, rows));
     },
     export: async ({ columns, fileName, ...query }) => {
@@ -464,8 +493,11 @@ export function encodeMemoryExport(
   }
   const given = Number.isNaN(ceiling) ? EXPORT_CEILING : Math.trunc(ceiling);
   const limit = Math.max(0, Math.min(given, EXPORT_CEILING));
-  const { where } = buildCountQuery(def, query);
-  const found = rows.filter(createConditionTest(listReadFields(def), where));
+  const refused = validateRead(def, query);
+  if (refused) {
+    throw new SourceError(refused.code, refused.params);
+  }
+  const found = rows.filter(createRowMatcher(def, query));
   if (found.length > limit) {
     throw new SourceError("export_too_large", { limit });
   }

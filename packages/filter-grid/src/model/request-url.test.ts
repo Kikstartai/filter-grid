@@ -3,7 +3,9 @@ import { describe, expect, test } from "bun:test";
 import { SourceError } from "./problems.ts";
 import { defaultQuery } from "./query-actions.ts";
 import {
+  readLanesRequestFromUrl,
   readRowsRequestFromUrl,
+  writeLanesRequestToUrl,
   writeRowsRequestToUrl,
 } from "./request-url.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
@@ -29,5 +31,23 @@ describe("a getRows request in a URL", () => {
         new URLSearchParams("f.nowhere.in=x&limit=10"),
       ),
     ).toThrow(SourceError);
+  });
+});
+
+describe("a getLanes request in a URL", () => {
+  test("reads back as it was written, every lane in its order", () => {
+    const request = {
+      ...defaultQuery(TEST_DEF),
+      lanes: ["b", "a"],
+      limit: 20,
+      includeCounts: true,
+      includeTransitions: true,
+    };
+    expect(
+      readLanesRequestFromUrl(
+        TEST_DEF,
+        writeLanesRequestToUrl(TEST_DEF, request),
+      ),
+    ).toEqual(request);
   });
 });

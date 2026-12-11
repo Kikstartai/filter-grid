@@ -381,7 +381,22 @@ export {
   type QueryKey,
 } from "./model/query-url.ts";
 export {
+  compareOptions,
+  createOptionTest,
+  normalizeFieldOptionRequest,
+  normalizeOptionRequest,
+  selectOptions,
+  type OptionRequest,
+} from "./model/option-search.ts";
+export { normalizeCellEdits } from "./model/edit-check.ts";
+export {
+  normalizeLaneRequest,
+  type LaneRequest,
+} from "./model/lane-request.ts";
+export {
+  readLanesRequestFromUrl,
   readRowsRequestFromUrl,
+  writeLanesRequestToUrl,
   writeRowsRequestToUrl,
 } from "./model/request-url.ts";
 export {
@@ -404,7 +419,6 @@ export {
   OPTION_MIN_LENGTH,
   PAGE_LIMIT_DEFAULT,
   PAGE_LIMIT_MAX,
-  selectOptions,
   toBucketValue,
   toLaneCounts,
   toLanePages,
@@ -532,6 +546,7 @@ export {
   MOVE_WRITES_MAX,
   normalizeRowKey,
   getMoveKeyType,
+  getRequestedRowKey,
   getRowKey,
   resolveMoveKeyType,
   type MoveKeyType,

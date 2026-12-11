@@ -129,7 +129,7 @@ function findListFailure(
   }
 }
 
-// The memory source reads a save first through this: the list as JSON, the form any source receives it in, refused whole by the first list check that fails, with each key in its one spelling.
+// A source reads a save first through this: the list as JSON, the form any source receives it in, refused whole by the first list check that fails, with each key in its one spelling.
 export function normalizeCellEdits(
   def: BaseGridDef,
   given: unknown,

@@ -31,7 +31,7 @@ bun run test
 bun run dev
 ```
 
-The demo needs `apps/demo/.env.local` with `FILTER_GRID_DATABASE_URL` (see `apps/demo/.env.example`). `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
+The demo needs `apps/demo/.env.local` with `FILTER_GRID_DATABASE_URL`. `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
 
 The library's own browser suite is Playwright in `packages/filter-grid-react/browser`, over a `Bun.serve` harness of the package's components on the memory source; it starts the harness on port 3070 (`BROWSER_PORT` picks another) unless a server already listens there.
 

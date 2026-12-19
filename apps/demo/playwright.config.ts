@@ -22,7 +22,7 @@ const phone = {
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
-  // Every worker queries the one demo database through a pool of four connections; more workers only queue behind it.
+  // Every worker queries the one demo database through the server's connection pools (`POOL_MAX` in src/lib/db/pool.ts), so keep this low.
   workers: 4,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? "github" : "list",

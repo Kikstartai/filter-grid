@@ -1,7 +1,7 @@
 {
   "name": "@kikstart/filter-grid-react",
   "version": "0.4.0",
-  "description": "React components for filter-grid on UI SDK: a filter and data grid that read one query state from their provider and only allow what an index answers.",
+  "description": "React components for filter-grid on UI SDK: a filter and data grid that read one query state from their provider, in table, list and board view types.",
   "keywords": [
     "react",
     "data-grid",

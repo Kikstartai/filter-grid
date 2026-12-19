@@ -457,7 +457,7 @@ bun run test
 bun run dev
 ```
 
-Each script runs through Turborepo, which builds the packages a task needs first, core then the others, and caches every task. The demo serves on port 3040 and needs `apps/demo/.env.local`. Its database scripts and browser suites are in `AGENTS.md` and `apps/demo/AGENTS.md`.
+Each script runs through Turborepo, which builds the packages a task needs first, core then the others, and caches every task. The demo serves on port 3040 and needs `apps/demo/.env.local`.
 
 ## Releasing
 

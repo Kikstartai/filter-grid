@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "kikstart": {
+      "source": {
+        "source": "github",
+        "repo": "Kikstartai/skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "kikstart@kikstart": true
+  }
+}

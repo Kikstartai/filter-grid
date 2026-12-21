@@ -1,13 +1,21 @@
 {
+  "enabledPlugins": {
+    "kikstart@kikstart": true,
+    "nextjs@nextjs": true
+  },
   "extraKnownMarketplaces": {
     "kikstart": {
       "source": {
         "source": "github",
         "repo": "Kikstartai/skills"
       }
+    },
+    "nextjs": {
+      "source": {
+        "source": "github",
+        "repo": "vercel/next.js",
+        "sparsePaths": [".claude-plugin", "skills"]
+      }
     }
-  },
-  "enabledPlugins": {
-    "kikstart@kikstart": true
   }
 }

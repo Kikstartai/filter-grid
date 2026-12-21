@@ -44,6 +44,7 @@ Data comes either from `rows` (a client grid, run by core's memory source) or fr
 
 ## Conventions
 
+- Before writing Next.js code, read the relevant guide in `apps/demo/node_modules/next/dist/docs/`. It matches the installed version, which may differ from what you remember.
 - Relative imports inside `packages/` carry their `.ts` or `.tsx` extension. The demo omits it and uses `@/` for `src`.
 - The React Compiler is on in the React package and the demo: do not add `useMemo`, `useCallback` or `memo`. Read stores and mutable UI SDK objects in render through `useStoreValue` or `useVirtualItems`.
 - Use UI SDK for controls: no native `<select>` or date input, no table library. Its docs are in `packages/filter-grid-react/node_modules/@ui-sdk/react/docs`.

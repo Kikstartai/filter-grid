@@ -1148,8 +1148,9 @@ function GridRows() {
   return <LiveRows />;
 }
 
+// A row is keyed by itself, not by `item.key`: the virtualizer refreshes after a commit, so for one commit its keys name the old order and the handle being moved would belong to another row, which ends a keyboard move.
 function VirtualRows({ items, size }: VirtualRowsProps) {
-  const { rows, handle, layout } = useDataGrid();
+  const { rows, handle, layout, keyOf } = useDataGrid();
   return (
     <RowsFrame mounted={items.length} size={size}>
       {items.flatMap((item) => {
@@ -1157,7 +1158,7 @@ function VirtualRows({ items, size }: VirtualRowsProps) {
         return row
           ? [
               <GridRowPart
-                key={`${item.key}:${layout.layoutKey}`}
+                key={`${keyOf(row)}:${layout.layoutKey}`}
                 handle={handle}
                 item={item.index}
                 index={item.index}

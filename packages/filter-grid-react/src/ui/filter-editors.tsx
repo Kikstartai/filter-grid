@@ -30,13 +30,13 @@ import {
   DatePickerInput,
   DatePickerTrigger,
 } from "@ui-sdk/react/date-picker";
-import { Input, InputClear, InputGroup } from "@ui-sdk/react/input";
+import { Input, InputGroup } from "@ui-sdk/react/input";
 import {
   NumberInput,
   NumberInputControl,
   NumberInputGroup,
 } from "@ui-sdk/react/number-input";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import {
   fromDayBound,
@@ -568,6 +568,7 @@ export function TextOne(props: EditorProps) {
   const value = readOne(filter) ?? "";
   const [seen, setSeen] = useState(value);
   const [draft, setDraft] = useState(value);
+  const input = useRef<HTMLInputElement>(null);
   const timer = useCommitTimer(`${value}|${op}`);
   if (seen !== value) {
     setSeen(value);
@@ -596,6 +597,7 @@ export function TextOne(props: EditorProps) {
       <InputGroup className="fg-search-group">
         <Input
           className="fg-search-input"
+          ref={input}
           type="search"
           aria-label={format("text-value", {
             label: field.label,
@@ -613,17 +615,24 @@ export function TextOne(props: EditorProps) {
             timer.schedule(() => apply(text));
           }}
         />
-        <InputClear
-          className="fg-clear"
-          aria-label={format("clear-field", { label: field.label })}
-          data-filter-clear={field.key}
-          onClick={() => {
-            setDraft("");
-            timer.flush(() => apply(""));
-          }}
-        >
-          <XIcon size={12} />
-        </InputClear>
+        {/* Not InputClear: with one in the group, Escape empties the field, which removes the filter, instead of closing the filter's popover. */}
+        {draft !== "" && !disabled && (
+          <button
+            type="button"
+            className="fg-clear"
+            data-slot="input-clear"
+            data-filled=""
+            aria-label={format("clear-field", { label: field.label })}
+            data-filter-clear={field.key}
+            onClick={() => {
+              setDraft("");
+              timer.flush(() => apply(""));
+              input.current?.focus();
+            }}
+          >
+            <XIcon size={12} />
+          </button>
+        )}
       </InputGroup>
     </form>
   );

@@ -36,3 +36,21 @@ test("in manual order a row dragged by its handle takes its new place, and the o
     .poll(() => column(page, "number", 4))
     .toEqual(["39", "38", "40", "37"]);
 });
+
+test("a row picked up with the keyboard keeps its handle focused as it moves, and drops in its new place", async ({
+  page,
+}) => {
+  await openGrid(page, "/table?sort=rank.asc");
+  expect(await column(page, "number", 4)).toEqual(["40", "39", "38", "37"]);
+  await handles(page).first().focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(handles(page).nth(2)).toHaveAttribute("data-moving", "");
+  await expect(handles(page).nth(2)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect
+    .poll(() => column(page, "number", 4))
+    .toEqual(["39", "38", "40", "37"]);
+  await expect(handles(page).nth(2)).toBeFocused();
+});

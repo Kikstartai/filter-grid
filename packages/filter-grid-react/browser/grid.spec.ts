@@ -6,6 +6,7 @@ import {
   column,
   expect,
   expectCount,
+  filterPanel,
   openGrid,
   pills,
   test,
@@ -43,6 +44,25 @@ test("a filter added from Add filter narrows the rows and the count, and removin
   await pills(page).locator('[data-pill-remove="status"]').click();
   await expect(page).not.toHaveURL(/f\.status/);
   await expectCount(page, 5);
+});
+
+test("Escape in a text filter closes its popover and keeps the filter, and its clear button removes it", async ({
+  page,
+}) => {
+  await openGrid(page, "/table");
+  await pills(page).locator("[data-part=add-filter-trigger]").click();
+  await page.locator('[data-add-filter="title"]').click();
+  const input = filterPanel(page).locator('[data-filter="title.value"]');
+  await input.fill("Apple");
+  await expect(page).toHaveURL(/f\.title\.contains=Apple/i);
+  await input.press("Escape");
+  await expect(filterPanel(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/f\.title\.contains=Apple/i);
+  await pills(page).locator('[data-pill="title"]').click();
+  await filterPanel(page).locator('[data-filter-clear="title"]').click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(page).not.toHaveURL(/f\.title/);
 });
 
 test("a header sort orders the rows, and the Sort menu reverses it", async ({

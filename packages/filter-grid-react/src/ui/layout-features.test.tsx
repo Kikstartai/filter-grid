@@ -2,15 +2,16 @@ import { describe, expect, test } from "bun:test";
 
 import { readRowCommand } from "@kikstart/filter-grid/ui";
 
-import type { GridRow, GridValue } from "@kikstart/filter-grid";
-
 import {
-  CardList,
-  type CardListProps,
-  type GridCardProps,
-} from "./card-list.tsx";
+  resolveCardContent,
+  type GridRow,
+  type GridValue,
+} from "@kikstart/filter-grid";
+
+import type { GridCardProps } from "./card-content.tsx";
+import { CardList, type CardListProps } from "./card-list.tsx";
 import { renderGrid, renderLoaded } from "./grid.fixture.tsx";
-import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
+import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { BoardColumns, type BoardColumnsProps } from "./status-board.tsx";
 
 const noop = () => undefined;
@@ -88,10 +89,11 @@ describe("an application's card in the card list", () => {
     expect(plain).not.toContain("data-row-open");
   });
 
-  test("a title field, or without a card a badge field, that names no field draws no cards", async () => {
-    expect(countCards(await renderCustomCards({ titleField: "nope" }))).toBe(0);
-    expect(countCards(await renderCards({ titleField: "nope" }))).toBe(0);
-    expect(countCards(await renderCards({ badgeField: "nope" }))).toBe(0);
+  test("a title or badge field that names no field counts as not given", async () => {
+    const html = await renderCards({ titleField: "nope", badgeField: "nope" });
+    expect(countCards(html)).toBeGreaterThan(0);
+    expect(html).toContain('<div class="fg-card-title"><bdi>ID</bdi> ');
+    expect(html).not.toContain("fg-badge");
   });
 
   test("without a card the default card is unchanged", async () => {
@@ -118,10 +120,11 @@ function renderColumns(props: Partial<BoardColumnsProps> = {}): string {
   return renderGrid(
     <BoardColumns
       lanes={lanes}
-      fields={TEST_FIELDS}
+      content={resolveCardContent(TEST_GRID_DEF, {
+        titleField: "number",
+        detailFields: ["name"],
+      })}
       keyField="id"
-      titleField="number"
-      detailFields={["name"]}
       onMove={noop}
       canMove={() => true}
       {...props}

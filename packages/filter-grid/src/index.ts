@@ -352,6 +352,11 @@ export {
   type ViewTypeTraits,
 } from "./model/view-types.ts";
 export {
+  resolveCardContent,
+  type CardContent,
+  type CardContentOptions,
+} from "./model/card-content.ts";
+export {
   decodeQuery,
   encodeQuery,
   listQueryKeys,

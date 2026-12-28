@@ -13,11 +13,13 @@ import {
   formatValue,
   getLaneField,
   readRowKey,
+  resolveCardContent,
   resolveKeyField,
   toProblem,
   formatCount,
   type BaseFieldDef,
   type BoardStore,
+  type CardContent,
   type GridRow,
 } from "@kikstart/filter-grid";
 
@@ -43,7 +45,7 @@ import {
   CustomCardFrame,
   NO_CELLS,
   type GridCard,
-} from "./card-list.tsx";
+} from "./card-content.tsx";
 import type { GridCells } from "./fields.ts";
 import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
@@ -88,9 +90,7 @@ interface BoardMoveDetails {
 
 export interface BoardColumnsProps extends RowFeatureProps, RowSelectionProps {
   lanes: BoardLane[];
-  fields: BaseFieldDef[];
-  titleField: string;
-  detailFields: string[];
+  content: CardContent;
   card?: GridCard;
   cells?: GridCells;
   onMove: (
@@ -374,7 +374,7 @@ function laneOf(
 }
 
 export function BoardColumns(props: BoardColumnsProps) {
-  const { lanes, fields, titleField, detailFields, message, keyField } = props;
+  const { lanes, content, message, keyField } = props;
   const format = useFormat();
   const view = useValueFormat();
   const latest = useLatest(props);
@@ -429,13 +429,7 @@ export function BoardColumns(props: BoardColumnsProps) {
   const latestOrder = useLatest(order);
   const readOrder = () => latestOrder.current;
 
-  const title = fields.find((field) => field.key === titleField);
-  if (!title) {
-    return null;
-  }
-  const details = detailFields.flatMap(
-    (key) => fields.find((field) => field.key === key) ?? [],
-  );
+  const { title, details } = content;
   const help = props.reorderable
     ? format("board-reorder-help")
     : format("board-help");
@@ -495,27 +489,16 @@ export function BoardColumns(props: BoardColumnsProps) {
   );
 }
 
-interface StatusBoardBaseProps extends RowFeatureProps {
-  titleField: string;
-  cells?: GridCells;
-  selectionActions?: RowSelectionProps["selectionActions"];
-}
-
-interface DefaultStatusBoardProps extends StatusBoardBaseProps {
-  card?: undefined;
-  detailFields: string[];
-}
-
-interface CustomStatusBoardProps extends StatusBoardBaseProps {
-  card: GridCard;
+export interface StatusBoardProps extends RowFeatureProps, RowSelectionProps {
+  titleField?: string;
   detailFields?: string[];
+  card?: GridCard;
+  cells?: GridCells;
 }
 
-export type StatusBoardProps = DefaultStatusBoardProps | CustomStatusBoardProps;
-
-type BoardLanesProps = StatusBoardProps & {
+interface BoardLanesProps extends StatusBoardProps {
   boardStore: BoardStore;
-};
+}
 
 function BoardLanes({
   boardStore,
@@ -569,10 +552,8 @@ function BoardLanes({
           onEndReached: () => boardStore.loadMore(status),
         };
       })}
-      fields={def.fields}
+      content={resolveCardContent(def, { titleField, detailFields })}
       keyField={resolveKeyField(def)}
-      titleField={titleField}
-      detailFields={detailFields ?? []}
       onMove={onMove}
       canMove={boardStore.canMove}
       message={error ?? (state.problem && formatGridProblem(state.problem))}

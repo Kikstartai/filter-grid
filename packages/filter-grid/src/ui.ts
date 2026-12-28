@@ -51,10 +51,12 @@ export {
   type ResizedColumn,
 } from "./ui/column-resize.ts";
 export {
-  type CardVirtualizer,
-  type CardWindow,
-  createCardVirtualizer,
+  CARD_ESTIMATE,
+  createListVirtualizer,
   DEFAULT_CARD_COLUMNS,
   fitCardColumns,
+  LIST_ROW_ESTIMATE,
+  type ListVirtualizer,
+  type ListWindow,
   resolveCardColumns,
-} from "./ui/card-virtualizer.ts";
+} from "./ui/list-virtualizer.ts";

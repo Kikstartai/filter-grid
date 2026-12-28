@@ -311,7 +311,11 @@
   color: var(--ui-destructive);
 }
 
-:where(.fg-rows[data-stale], .fg-list-scroller[data-stale]) {
+:where(
+  .fg-rows[data-stale],
+  .fg-cards-scroller[data-stale],
+  .fg-list-scroller[data-stale]
+) {
   opacity: 0.4;
 }
 
@@ -326,7 +330,7 @@
   overflow-wrap: anywhere;
 }
 
-:where(.fg-grid, .fg-list, .fg-board) {
+:where(.fg-grid, .fg-cards, .fg-list, .fg-board) {
   gap: calc(var(--ui-spacing) * 2);
   color: var(--ui-foreground);
   font-size: var(--ui-font-size);
@@ -411,7 +415,8 @@
   .fg-resize-handle,
   .fg-row-check,
   .fg-board-card,
-  .fg-card-slot
+  .fg-cards-slot,
+  .fg-list-slot
 ):where(:focus-visible) {
   outline: 4px solid var(--ui-ring);
   outline-offset: -2px;
@@ -709,19 +714,19 @@
   outline-offset: -2px;
 }
 
-:where(.fg-card-line) {
+:where(.fg-cards-line) {
   box-sizing: border-box;
   gap: calc(var(--ui-spacing) * 2);
   padding-block-end: calc(var(--ui-spacing) * 2);
 }
 
-:where(.fg-card-slot) {
+:where(.fg-cards-slot) {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
 }
 
-:where(.fg-card-slot > .fg-card) {
+:where(.fg-cards-slot > .fg-card) {
   flex: 1 1 auto;
 }
 
@@ -757,7 +762,7 @@
   gap: var(--ui-spacing);
 }
 
-:where(.fg-card-slot) {
+:where(.fg-cards-slot) {
   border-radius: var(--ui-radius);
 }
 
@@ -801,6 +806,114 @@
 :where(.fg-card-detail) :where(dd) {
   margin: 0;
   color: var(--ui-foreground);
+}
+
+:where(.fg-list-scroller) {
+  container: fg-list / inline-size;
+}
+
+:where(.fg-list-slot) {
+  min-inline-size: 0;
+  border-radius: var(--ui-radius);
+}
+
+:where(.fg-list-slot:hover) {
+  background: color-mix(in oklab, var(--ui-muted) 50%, var(--ui-background));
+}
+
+:where(.fg-list-slot:has(.fg-row-check[data-checked])) {
+  background: var(--ui-muted);
+}
+
+:where(.fg-list-row) {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 3);
+  box-sizing: border-box;
+  min-block-size: calc(var(--ui-spacing) * 11);
+  padding: calc(var(--ui-spacing) * 2);
+}
+
+:where(.fg-list-icon) {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ui-muted-foreground);
+}
+
+:where(.fg-list-text) {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 4);
+  min-inline-size: 0;
+}
+
+:where(.fg-list-title) {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.fg-list-end) {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--ui-spacing) calc(var(--ui-spacing) * 6);
+  margin: 0;
+  color: var(--ui-muted-foreground);
+  font-size: calc(var(--ui-font-size) - 0.125rem);
+}
+
+:where(.fg-list-end) :where(dt) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:where(.fg-list-end) :where(dd) {
+  margin: 0;
+  text-align: end;
+}
+
+/* The button's space is kept while it is hidden, so nothing in the row moves. */
+:where(.fg-list-row) :where(.fg-row-actions) {
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+:where(.fg-list-slot:is(:hover, :focus-visible, :focus-within))
+  :where(.fg-row-actions),
+:where(.fg-list-row) :where(.fg-row-actions[aria-expanded="true"]) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  :where(.fg-list-row) :where(.fg-row-actions) {
+    opacity: 1;
+  }
+}
+
+@container fg-list (max-inline-size: 40rem) {
+  :where(.fg-list-text) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  :where(.fg-list-title) {
+    flex: 0 0 auto;
+  }
+
+  :where(.fg-list-end) {
+    flex-wrap: wrap;
+    column-gap: calc(var(--ui-spacing) * 3);
+  }
+
+  :where(.fg-list-end) :where(dd) {
+    text-align: start;
+  }
 }
 
 :where(.fg-board-message) {
@@ -1056,6 +1169,11 @@
   cursor: pointer;
 }
 
+:where(.fg-list-title) :where(.fg-row-open) {
+  text-align: start;
+  text-decoration-color: transparent;
+}
+
 :where(.fg-row-open:hover) {
   background: transparent;
   text-decoration-color: currentColor;
@@ -1074,13 +1192,13 @@
 }
 
 /* The box keeps to the bar's first row of controls, so a bar that wraps never moves it. */
-:where(.fg-list-top) {
+:where(.fg-cards-top, .fg-list-top) {
   display: flex;
   align-items: flex-start;
   gap: calc(var(--ui-spacing) * 3);
 }
 
-:where(.fg-list-top) > :where(.fg-selection-cell) {
+:where(.fg-cards-top, .fg-list-top) > :where(.fg-selection-cell) {
   flex: 1 1 0%;
   min-inline-size: 0;
 }
@@ -2029,7 +2147,11 @@
 }
 
 :where(.fg-row[data-open-row]),
-:where(.fg-card-slot[data-open-row], .fg-board-card[data-open-row]) {
+:where(
+  .fg-cards-slot[data-open-row],
+  .fg-list-slot[data-open-row],
+  .fg-board-card[data-open-row]
+) {
   background: color-mix(in oklab, var(--ui-primary) 8%, var(--ui-background));
 }
 

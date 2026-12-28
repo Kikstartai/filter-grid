@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  createCardVirtualizer,
+  CARD_ESTIMATE,
+  createListVirtualizer,
   fitCardColumns,
   resolveCardColumns,
-} from "./card-virtualizer.ts";
+} from "./list-virtualizer.ts";
 
 describe("the card list", () => {
   test("fits more cards per line as it widens, up to its most columns", () => {
@@ -17,9 +18,10 @@ describe("the card list", () => {
 
   test("virtualizes lines of cards, each keyed by its column count and first card", () => {
     const rows = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
-    const virtual = createCardVirtualizer(() => ({
+    const virtual = createListVirtualizer(() => ({
       rows,
       columns: 2,
+      estimate: CARD_ESTIMATE,
       onEndReached: () => undefined,
     }));
     virtual.refresh();

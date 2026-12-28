@@ -34,5 +34,5 @@ return toPage(ORDERS_GRID_DEF, query, rows, limit);
 - A text column the grid sorts or groups by needs a code-point collation (`COLLATE pg_c_utf8` or `"C"`), the order the memory source sorts by.
 - A date or datetime column is declared with `mode: "string"` (and a numeric one with `mode: "number"`), so a row holds the wire value a page and its cursor carry, not a JS `Date`.
 - `drizzlePaginate` answers a whole `getRows` query (a page, or a group level, with the count and totals it asks for); `drizzleLanes` answers every lane's count and first page in one; `drizzleOptions` answers an open field's options, from a lookup table when the application names one; `drizzleRow` reads one row by key. Each takes the database, the table or view, the def and the query; transitions and writes stay the application's.
-- `drizzleOptions` compares labels with `collate "pg_c_utf8"`, since a lookup label is built text with no column collation.
-- The memory source and the Drizzle builders are held to the same answers by conformance; an application's own queries outside the builders may drift.
+
+Usage is in the [repository README](https://github.com/Kikstartai/filter-grid#readme), the rules it follows in [ARCHITECTURE.md](https://github.com/Kikstartai/filter-grid/blob/main/docs/ARCHITECTURE.md), and what your application must secure in [SECURITY.md](https://github.com/Kikstartai/filter-grid/blob/main/docs/SECURITY.md). The reads return every column of the table or view you pass, so pass one that holds only what the visitor may see.

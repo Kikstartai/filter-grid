@@ -59,7 +59,7 @@ for (const width of WIDTHS) {
     }) => {
       await openGrid(
         page,
-        "/orders?f.status_code.in=paid&f.channel.in=phone&f.created_at.in_period=last-7-days",
+        "/orders?f.status_code.in=paid&f.channel.in=phone&f.created_at.between=2026-01-01T00:00:00.000000Z..2026-01-31T23:59:59.999999Z",
       );
 
       await expectWhole(page, pills(page).locator("[data-pill]"), "pill", {

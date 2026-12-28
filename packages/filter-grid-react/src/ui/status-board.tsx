@@ -50,18 +50,18 @@ import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
   CardActions,
   createCardFeatures,
-  PickerCheckBox,
-  PickerSelectionBar,
   RowActionsMenu,
   runCardCommand,
-  SelectionCell,
-  useRowPicker,
   type CardFeatures,
   type RowFeatureProps,
-  type RowSelectionProps,
 } from "./row-features.tsx";
+import {
+  RowCheck,
+  SelectionBar,
+  SelectionCell,
+  type RowSelectionProps,
+} from "./row-selection.tsx";
 import type { RowCommand } from "@kikstart/filter-grid/ui";
-import { useGridSelection } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { LoadingDots } from "./loading-dots.tsx";
 import { LayoutFrame } from "./pending-layout.tsx";
@@ -132,7 +132,7 @@ function DefaultBoardCardBody({
   return (
     <>
       <div className="fg-board-card-head">
-        <PickerCheckBox handle={features.picker} id={id} />
+        <RowCheck id={id} readOrder={features.readOrder} />
         <div className="fg-board-card-title">
           <CardTitle id={id} row={row} features={features}>
             <bdi>{title.label}</bdi>{" "}
@@ -425,11 +425,9 @@ export function BoardColumns(props: BoardColumnsProps) {
     onCommand: (id: string, command: RowCommand, el: HTMLElement) =>
       runCardCommand(props, rows.get(id), command, el),
   });
-  const picker = useRowPicker({
-    order: [...rows.keys()],
-    selectionKey: props.selectionKey,
-    onSelectionChange: props.onSelectionChange,
-  });
+  const order = [...rows.keys()];
+  const latestOrder = useLatest(order);
+  const readOrder = () => latestOrder.current;
 
   const title = fields.find((field) => field.key === titleField);
   if (!title) {
@@ -441,7 +439,7 @@ export function BoardColumns(props: BoardColumnsProps) {
   const help = props.reorderable
     ? format("board-reorder-help")
     : format("board-help");
-  const features = createCardFeatures(props, title, picker.handle, menu, view);
+  const features = createCardFeatures(props, title, readOrder, menu, view);
   return (
     <div className="fg-board" data-part="board" style={FILL_COLUMN_STYLE}>
       <SelectionCell part="board-top">
@@ -452,15 +450,15 @@ export function BoardColumns(props: BoardColumnsProps) {
         >
           <bdi>{message ?? help}</bdi>
         </p>
-        <PickerSelectionBar
-          picker={picker}
-          matchingCount={props.matchingCount}
+        <SelectionBar
+          order={order}
           // Lanes page on their own, like groups, so every matching row is never offered here.
+          grouped
           hasNext={false}
           part="board-selection"
         >
           {props.selectionActions}
-        </PickerSelectionBar>
+        </SelectionBar>
       </SelectionCell>
       <div
         ref={columns}
@@ -533,7 +531,6 @@ function BoardLanes({
   const state = useStoreValue(boardStore.subscribe, boardStore.getState);
   const [error, setError] = useState<string | null>(null);
   const laneField = getLaneField(def);
-  const selection = useGridSelection();
 
   if (!state.transitions) {
     return (
@@ -561,7 +558,6 @@ function BoardLanes({
   return (
     <BoardColumns
       {...features}
-      {...selection}
       reorderable={boardStore.reorderable}
       lanes={[...state.lanes].map(([status, lane]) => {
         return {

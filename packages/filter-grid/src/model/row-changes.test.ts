@@ -10,7 +10,7 @@ import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowChangeActions } from "./row-changes.ts";
 import { createRowStore } from "./row-store.ts";
-import { createSelectionStore } from "./selection.ts";
+import { createSelectionStore, type SelectionStore } from "./selection.ts";
 import { createStore } from "./store.ts";
 import { createSummaryStores } from "./summary-stores.ts";
 
@@ -88,6 +88,10 @@ async function flush(): Promise<void> {
   for (let turn = 0; turn < 6; turn += 1) {
     await settle();
   }
+}
+
+function pick(selection: SelectionStore, ...ids: string[]): void {
+  ids.forEach((id) => selection.press(id, [], false));
 }
 
 type Reader = "rows" | "groups" | "board";
@@ -171,7 +175,7 @@ for (const [path, holdsAllRows] of [
 
     test("refresh clears a selection holding a row it no longer reads, and keeps one it does and everything matching", async () => {
       const { memory, actions, stores } = await mount(holdsAllRows);
-      stores.selection.change(["a", "b"], 4);
+      pick(stores.selection, "a", "b");
       actions.refresh();
       await flush();
       expect(stores.selection.get().ids).toEqual(["a", "b"]);
@@ -179,16 +183,32 @@ for (const [path, holdsAllRows] of [
       actions.refresh();
       await flush();
       expect(stores.selection.get().ids).toEqual([]);
-      stores.selection.selectMatching(["a", "b", "c", "d"]);
+      stores.selection.selectMatching();
       actions.refresh();
       await flush();
       expect(stores.selection.get().allMatching).toBe(true);
     });
 
+    test("a patch clears nothing over a row another view selected and these rows never held", async () => {
+      const { actions, stores } = await mount(holdsAllRows);
+      pick(stores.selection, "elsewhere");
+      actions.patchRows([]);
+      await flush();
+      expect(stores.selection.get().ids).toEqual(["elsewhere"]);
+    });
+
+    test("removing a row while everything matching is selected clears the selection", async () => {
+      const { actions, stores } = await mount(holdsAllRows);
+      stores.selection.selectMatching();
+      actions.removeRows(["b"]);
+      await flush();
+      expect(stores.selection.get().allMatching).toBe(false);
+    });
+
     test("removeRows clears a selection holding a removed row in every view", async () => {
       for (const reader of ["rows", "groups", "board"] as const) {
         const { actions, stores } = await mount(holdsAllRows, reader);
-        stores.selection.change(["a", "b"], 4);
+        pick(stores.selection, "a", "b");
         actions.removeRows(["c"]);
         await flush();
         expect(stores.selection.get().ids).toEqual(["a", "b"]);
@@ -273,7 +293,7 @@ for (const [path, holdsAllRows] of [
 
     test("a removed row that was selected clears the selection, and an untouched one keeps it", async () => {
       const { actions, stores } = await mount(holdsAllRows);
-      stores.selection.change(["a"], 4);
+      pick(stores.selection, "a");
       actions.removeRows(["b"]);
       expect(stores.selection.get().ids).toEqual(["a"]);
       actions.removeRows(["a"]);

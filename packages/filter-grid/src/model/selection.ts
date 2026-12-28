@@ -3,16 +3,38 @@ import { createStore, type Listener } from "./store.ts";
 export interface SelectionState {
   ids: string[];
   allMatching: boolean;
-  key: number;
 }
 
 export interface SelectionStore {
   get: () => SelectionState;
   subscribe: (listener: Listener) => () => void;
-  change: (ids: string[], loaded: number) => void;
-  selectMatching: (ids: string[]) => void;
+  isSelected: (id: string) => boolean;
+  press: (id: string, order: string[], extend: boolean) => void;
+  toggleAll: (order: string[]) => void;
+  selectMatching: () => void;
   clear: () => void;
-  release: () => void;
+}
+
+const NONE: SelectionState = { ids: [], allMatching: false };
+
+const idSets = new WeakMap<string[], Set<string>>();
+
+function readIdSet(ids: string[]): Set<string> {
+  const known = idSets.get(ids) ?? new Set(ids);
+  idSets.set(ids, known);
+  return known;
+}
+
+// How many of the rows a view has loaded are ticked: the selection may also hold rows only another view has loaded.
+export function countLoaded(
+  { ids, allMatching }: SelectionState,
+  order: string[],
+): number {
+  if (allMatching) {
+    return order.length;
+  }
+  const selected = readIdSet(ids);
+  return order.filter((id) => selected.has(id)).length;
 }
 
 export interface MatchingOffer {
@@ -48,37 +70,92 @@ export type SelectAllState = boolean | "indeterminate";
 export interface LoadedSelection {
   selected: number;
   loaded: number;
-  allMatching: boolean;
 }
 
-// Everything matching covers a page that has just loaded, before the view has ticked its rows.
 export function readSelectAll(selection: LoadedSelection): SelectAllState {
-  const { selected, loaded, allMatching } = selection;
+  const { selected, loaded } = selection;
   if (loaded === 0 || selected === 0) {
     return false;
   }
-  return allMatching || selected === loaded ? true : "indeterminate";
+  return selected === loaded ? true : "indeterminate";
 }
 
+interface RangeAnchor {
+  id: string;
+  base: string[];
+}
+
+function listRange(order: string[], from: string, to: string): string[] {
+  const ends = [order.indexOf(from), order.indexOf(to)];
+  return order.slice(Math.min(...ends), Math.max(...ends) + 1);
+}
+
+function addIds(ids: string[], added: string[]): string[] {
+  const held = readIdSet(ids);
+  return [...ids, ...added.filter((id) => !held.has(id))];
+}
+
+function dropIds(ids: string[], dropped: string[]): string[] {
+  const gone = new Set(dropped);
+  return ids.filter((id) => !gone.has(id));
+}
+
+// The one owner of what is selected. A view draws from it and reports each press with the ids it has loaded, in the order it shows them, so a view type switch changes nothing here.
 export function createSelectionStore(): SelectionStore {
-  const store = createStore<SelectionState>({
-    ids: [],
-    allMatching: false,
-    key: 0,
-  });
+  const store = createStore<SelectionState>(NONE);
+  let anchor: RangeAnchor | null = null;
+  const change = (ids: string[], next: RangeAnchor | null) => {
+    anchor = next;
+    store.set({ ids, allMatching: false });
+  };
+  const toggle = (id: string, order: string[]) => {
+    const { ids, allMatching } = store.get();
+    const held = allMatching ? order : ids;
+    const next = readIdSet(held).has(id) ? dropIds(held, [id]) : [...held, id];
+    change(next, { id, base: next });
+  };
+  // A range keeps what was selected when it started. One whose first row this view has not loaded starts again at the row pressed.
+  const extend = (id: string, order: string[]) => {
+    const { ids, allMatching } = store.get();
+    if (allMatching) {
+      return;
+    }
+    const from =
+      anchor && order.includes(anchor.id) ? anchor : { id, base: ids };
+    change(addIds(from.base, listRange(order, from.id, id)), from);
+  };
+  const clear = () => {
+    anchor = null;
+    const { ids, allMatching } = store.get();
+    if (allMatching || ids.length > 0) {
+      store.set(NONE);
+    }
+  };
   return {
     get: store.get,
     subscribe: store.subscribe,
-    change: (ids, loaded) => {
-      const current = store.get();
-      const allMatching =
-        current.allMatching && ids.length > 0 && ids.length === loaded;
-      store.set({ ...current, ids, allMatching });
+    isSelected: (id) => {
+      const { ids, allMatching } = store.get();
+      return allMatching || readIdSet(ids).has(id);
     },
-    selectMatching: (ids) =>
-      store.set({ ...store.get(), ids, allMatching: true }),
-    clear: () =>
-      store.set({ ids: [], allMatching: false, key: store.get().key + 1 }),
-    release: () => store.set({ ...store.get(), ids: [], allMatching: false }),
+    press: (id, order, isRange) =>
+      isRange ? extend(id, order) : toggle(id, order),
+    toggleAll: (order) => {
+      const state = store.get();
+      if (state.allMatching) {
+        clear();
+        return;
+      }
+      const every = countLoaded(state, order) === order.length;
+      change(
+        every ? dropIds(state.ids, order) : addIds(state.ids, order),
+        null,
+      );
+    },
+    selectMatching: () => {
+      anchor = null;
+      store.set({ ids: [], allMatching: true });
+    },
+    clear,
   };
 }

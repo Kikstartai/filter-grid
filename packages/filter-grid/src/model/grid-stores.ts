@@ -225,6 +225,14 @@ function createState(
     source,
     capabilities.holdsAllRows ? null : rows,
   );
+  const selection = createSelectionStore();
+  let selectedFrom = query.getQuery();
+  query.subscribe(() => {
+    if (query.getQuery() !== selectedFrom) {
+      selectedFrom = query.getQuery();
+      selection.clear();
+    }
+  });
   const board = createBoardSlot(def, source, query, options.transitions);
   const rowPanel = createRowPanelStore(layout.rowPanel);
   return {
@@ -238,7 +246,7 @@ function createState(
     columns: createColumnStore(def.fields, layout.columns),
     floors: createStore<Record<string, number>>({}),
     views: createSavedViewStore(),
-    selection: createSelectionStore(),
+    selection,
     sidebar: createPanelStore(layout.sidebar),
     rowPanel,
     openRow: createOpenRowStore(query, rows, source, rowPanel),

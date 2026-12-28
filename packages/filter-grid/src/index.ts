@@ -506,6 +506,7 @@ export {
 } from "./model/store.ts";
 export {
   canSelectMatching,
+  countLoaded,
   createSelectionStore,
   type LoadedSelection,
   type MatchingOffer,

@@ -229,7 +229,7 @@ describe("the selection a host reads", () => {
 
   test("everything matching is the user's query and the scope, never the ids", () => {
     const selection = read((state) =>
-      state.selection.selectMatching(["one", "three"]),
+      state.selection.selectMatching(),
     );
     expect(selection).toMatchObject({
       type: "matching",

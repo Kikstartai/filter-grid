@@ -53,15 +53,12 @@ export function createRowChangeActions(
     }
   });
 
-  const clearUnheld = () => {
-    const { ids } = selection.get();
-    if (ids.length === 0) {
-      return;
-    }
-    const held = new Set(
-      rows.getState().rows.map((row) => readRowKey(def, row)),
-    );
-    if (ids.some((id) => !held.has(id))) {
+  const listHeld = () =>
+    rows.getState().rows.map((row) => readRowKey(def, row));
+
+  const clearUnheld = (selected: string[]) => {
+    const held = new Set(listHeld());
+    if (selected.some((id) => !held.has(id))) {
       selection.clear();
     }
   };
@@ -69,7 +66,7 @@ export function createRowChangeActions(
   // A refresh reads the first page again, so a row ticked on a later one is no longer held. Everything matching stays the query it is, and the view ticks its rows again.
   const clearUnread = () => {
     if (!board.get() && !groups.get() && !selection.get().allMatching) {
-      clearUnheld();
+      clearUnheld(selection.get().ids);
     }
   };
 
@@ -79,8 +76,9 @@ export function createRowChangeActions(
       reload();
       return;
     }
+    const selected = listHeld().filter(selection.isSelected);
     patch();
-    clearUnheld();
+    clearUnheld(selected);
     reloadSummaries(stores);
   };
 
@@ -93,7 +91,7 @@ export function createRowChangeActions(
     removeRows: (keys) =>
       unlessEditing(() => {
         change(() => rows.removeRows(keys));
-        if (selection.get().ids.some((id) => keys.includes(id))) {
+        if (keys.some(selection.isSelected)) {
           selection.clear();
         }
       }),

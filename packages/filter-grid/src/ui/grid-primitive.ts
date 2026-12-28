@@ -1,9 +1,7 @@
 import {
   cellsToText,
   createCellRange,
-  createChange,
   createGridFocus,
-  createSelection,
   createVirtualizer,
   definePrimitive,
   selects,
@@ -37,7 +35,6 @@ interface SheetOptions {
   layout?: SheetLayout | null;
   keepRow?: number | null;
   onEndReached?: () => void;
-  onSelectedChange?: (selected: string[]) => void;
   onRowOpen?: (row: number) => void;
   onRowMenu?: (row: number) => void;
   onCellKey?: (event: KeyboardEvent, cell: GridCell) => boolean;
@@ -47,7 +44,6 @@ interface SheetOptions {
 interface SheetState {
   active: GridCell | null;
   range: CellRange | null;
-  selected: string[];
   copied: string;
 }
 
@@ -58,7 +54,6 @@ interface CellView {
 }
 
 export interface RowView {
-  selected: boolean;
   cells: CellView[];
 }
 
@@ -67,14 +62,6 @@ interface RowPart {
 }
 
 const rowName = (row: number) => `r${row}`;
-
-const selectedSets = new WeakMap<string[], Set<string>>();
-
-export function readSelectedSet(ids: string[]): Set<string> {
-  const known = selectedSets.get(ids) ?? new Set(ids);
-  selectedSets.set(ids, known);
-  return known;
-}
 
 const byRow = {
   values: ({ props }: RowPart) => [rowName(props.row)],
@@ -152,7 +139,6 @@ export const sheet = definePrimitive({
     layout: "value",
     keepRow: "value",
     onEndReached: "callback",
-    onSelectedChange: "callback",
     onRowOpen: "callback",
     onRowMenu: "callback",
     onCellKey: "callback",
@@ -161,7 +147,6 @@ export const sheet = definePrimitive({
   state: (_options: SheetOptions): SheetState => ({
     active: null,
     range: null,
-    selected: [],
     copied: "",
   }),
   api: (context) => {
@@ -219,21 +204,6 @@ export const sheet = definePrimitive({
       cols: colCount,
       reveal,
     });
-    const change = createChange(context);
-    const selection = createSelection(context, {
-      key: "selected",
-      set: (value, details) => change("selected", value, details),
-      order: () => rows().map(keyOf),
-      multiple: () => true,
-    });
-    const pressRow = (id: string, event: MouseEvent | KeyboardEvent) => {
-      const why = { reason: "item-press", event };
-      if (event.shiftKey) {
-        selection.extend(id, why);
-        return;
-      }
-      selection.toggle(id, why);
-    };
     const copy = (event: ClipboardEvent) => {
       const state = context.store.get();
       const text =
@@ -246,14 +216,7 @@ export const sheet = definePrimitive({
       event.preventDefault();
       context.store.set({ copied: text });
     };
-    const imperative = { reason: "imperative" } as const;
-    const clearSelection = () => {
-      if (context.store.get().selected.length > 0) {
-        change("selected", [], imperative);
-      }
-    };
     const clear = () => {
-      clearSelection();
       context.store.set({ active: null, range: null, copied: "" });
       virtual.reset();
     };
@@ -294,14 +257,8 @@ export const sheet = definePrimitive({
       cellKey,
       cellDoubleClick,
       range,
-      selection,
-      rowId,
       colCount,
-      pressRow,
       rowKey,
-      toggleAll: () => selection.toggleAll(imperative),
-      selectAll: () => change("selected", rows().map(keyOf), imperative),
-      clearSelection,
       copy,
       clear,
     };
@@ -326,7 +283,6 @@ export const sheet = definePrimitive({
         range: state.range
           ? `${state.range.anchor.row}:${state.range.anchor.col}-${state.range.end.row}:${state.range.end.col}`
           : "none",
-        selectedCount: state.selected.length,
         copied: state.copied,
       }),
     }),
@@ -336,25 +292,13 @@ export const sheet = definePrimitive({
       selects: selects({
         active: byRow,
         range: byRowRange,
-        selected: ({
-          props,
-          api,
-        }: {
-          props: { row: number };
-          api: { rowId: (row: number) => string | null };
-        }) => {
-          const id = api.rowId(props.row);
-          return id ? [id] : [];
-        },
         copied: [],
       }),
       attrs: (_state, { props }) => ({
         "aria-rowindex": String(props.row + 1),
       }),
       state: (state, { props, api }) => {
-        const id = api.rowId(props.row);
         return {
-          selected: id !== null && readSelectedSet(state.selected).has(id),
           cells: Array.from({ length: api.colCount() }, (_, col) => {
             const cell = { row: props.row, col };
             return {

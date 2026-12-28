@@ -12,7 +12,6 @@ export {
   CARD_GAP,
 } from "./ui/board-primitive.ts";
 export {
-  type PickerStatus,
   readRowCommand,
   type RowCommand,
   type RowCommandRunner,

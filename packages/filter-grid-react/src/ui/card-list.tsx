@@ -5,10 +5,16 @@ import {
   DEFAULT_CARD_COLUMNS,
   fitCardColumns,
   resolveCardColumns,
+  rowPicker,
   type CardVirtualizer,
+  type RowCommand,
 } from "@kikstart/filter-grid/ui";
 import { createMenuController } from "@ui-sdk/react/menu";
-import { usePart } from "@ui-sdk/react/primitive";
+import {
+  usePart,
+  usePrimitive,
+  type PrimitiveHandle,
+} from "@ui-sdk/react/primitive";
 import {
   useEffect,
   useRef,
@@ -27,7 +33,10 @@ import {
 } from "@kikstart/filter-grid";
 import { formatCell } from "@kikstart/filter-grid/messages";
 
-import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import {
+  useFilterGridMeta,
+  useFilterGridState,
+} from "../provider/filter-grid-context.tsx";
 import { useIsOpenRow, useRowOpener } from "../provider/filter-grid-hooks.ts";
 import {
   FeedError,
@@ -41,22 +50,25 @@ import { withData } from "./part-props.ts";
 import {
   CardActions,
   createCardFeatures,
-  PickerCheckBox,
-  PickerSelectAll,
-  PickerSelectionBar,
-  SelectionCell,
   RowActionsMenu,
   RowOpen,
   runCardCommand,
-  useRowPicker,
   type CardFeatures,
   type RowFeatureProps,
-  type RowSelectionProps,
 } from "./row-features.tsx";
-import { useGridSelection, useRowWindow } from "./use-grid-feed.ts";
+import {
+  RowCheck,
+  SelectAll,
+  SelectionBar,
+  SelectionCell,
+  type RowSelectionProps,
+} from "./row-selection.tsx";
+import { useRowWindow } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { LayoutFrame } from "./pending-layout.tsx";
 import { useVirtualItems } from "./use-virtual-items.ts";
+
+type PickerHandle = PrimitiveHandle<typeof rowPicker>;
 
 export const NO_CELLS: GridCells = {};
 
@@ -173,7 +185,7 @@ function CardBody({ id, row, fields, cells, features }: CardContentProps) {
   return (
     <div className="fg-card">
       <div className="fg-card-head">
-        <PickerCheckBox handle={features.picker} id={id} />
+        <RowCheck id={id} readOrder={features.readOrder} />
         <div className="fg-card-title">
           <CardTitle id={id} row={row} features={features}>
             <bdi>{title.label}</bdi>{" "}
@@ -202,7 +214,7 @@ export function CustomCardFrame({
   return (
     <>
       <div className="fg-card-head">
-        <PickerCheckBox handle={features.picker} id={id} />
+        <RowCheck id={id} readOrder={features.readOrder} />
         <CardActions id={id} row={row} features={features} />
       </div>
       <AppCard
@@ -250,13 +262,23 @@ function CardContent({ card, ...props }: CardChoiceProps) {
 }
 
 interface CardProps extends CardChoiceProps {
+  picker: PickerHandle;
   index: number;
 }
 
-function Card({ index, id, row, fields, cells, card, features }: CardProps) {
+function Card({
+  picker,
+  index,
+  id,
+  row,
+  fields,
+  cells,
+  card,
+  features,
+}: CardProps) {
   const open = useIsOpenRow(id);
   return usePart(
-    features.picker,
+    picker,
     "card",
     { value: id },
     withData(
@@ -285,6 +307,7 @@ function Card({ index, id, row, fields, cells, card, features }: CardProps) {
 }
 
 interface CardLineProps {
+  picker: PickerHandle;
   virtual: CardVirtualizer;
   line: number;
   start: number;
@@ -332,6 +355,7 @@ function CardLine(props: CardLineProps) {
         return (
           <Card
             key={id}
+            picker={props.picker}
             index={first + offset}
             id={id}
             row={row}
@@ -367,11 +391,11 @@ export type CardListProps = DefaultCardListProps | CustomCardListProps;
 
 export function CardList(host: CardListProps) {
   const { def } = useFilterGridMeta();
+  const { selection } = useFilterGridState();
   const props = {
     ...host,
     onRowOpen: useRowOpener(host.onRowOpen),
     ...useRowWindow(),
-    ...useGridSelection(),
     keyField: resolveKeyField(def),
   };
   const { rows, onEndReached, titleField, badgeField, keyField } = props;
@@ -388,15 +412,13 @@ export function CardList(host: CardListProps) {
   const byId = new Map(
     rows.map((row) => [readRowKey({ key: keyField }, row), row] as const),
   );
-  const picker = useRowPicker({
-    order: [...byId.keys()],
-    resetKey: props.resetKey,
-    selectionKey: props.selectionKey,
-    allMatching: props.allMatching,
-    isAllMatching: props.isAllMatching,
-    onSelectionChange: props.onSelectionChange,
-    onSelectMatching: props.onSelectMatching,
-    onCommand: (id, command, el) =>
+  const order = [...byId.keys()];
+  const latestOrder = useLatest(order);
+  const readOrder = () => latestOrder.current;
+  const picker = usePrimitive(rowPicker, {
+    onPress: (id: string, event: KeyboardEvent) =>
+      selection.press(id, readOrder(), event.shiftKey),
+    onCommand: (id: string, command: RowCommand, el: HTMLElement) =>
       runCardCommand(props, byId.get(id), command, el),
   });
 
@@ -435,11 +457,11 @@ export function CardList(host: CardListProps) {
         field.key !== titleField && field.key !== badgeField && !field.hidden,
     ),
   };
-  const features = createCardFeatures(props, title, picker.handle, menu, view);
+  const features = createCardFeatures(props, title, readOrder, menu, view);
   return (
     <LayoutFrame className="fg-list" data-part="list">
       <div className="fg-list-top">
-        <PickerSelectAll picker={picker} />
+        <SelectAll order={order} />
         <SelectionCell part="list-top">
           <div className="fg-status">
             <LoadedStatus
@@ -454,15 +476,15 @@ export function CardList(host: CardListProps) {
               onRetry={props.onRetry}
             />
           </div>
-          <PickerSelectionBar
-            picker={picker}
-            matchingCount={props.matchingCount}
+          <SelectionBar
+            order={order}
+            grouped={false}
             hasNext={props.hasNext}
             pages={props.pages}
             part="list-selection"
           >
             {props.selectionActions}
-          </PickerSelectionBar>
+          </SelectionBar>
         </SelectionCell>
       </div>
       <div
@@ -494,6 +516,7 @@ export function CardList(host: CardListProps) {
         <div style={{ position: "relative", height: size }}>
           {items.map((item) => (
             <CardLine
+              picker={picker}
               key={readLineKey(rows, item.index, columns, keyField)}
               virtual={virtual}
               line={item.index}

@@ -375,7 +375,9 @@ export function useMatchingCount(): string | null {
   const format = useFormat();
   const { selection } = useFilterGridState();
   const state = useStoreValue(selection.subscribe, selection.get);
-  const { result } = useSelectionCount(state.ids.length > 0);
+  const { result } = useSelectionCount(
+    state.allMatching || state.ids.length > 0,
+  );
   return result === null ? null : formatRows(format, result);
 }
 

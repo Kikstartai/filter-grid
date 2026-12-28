@@ -25,7 +25,6 @@ import {
 import {
   normalizeOpenRowKey,
   BLANK_GROUP,
-  canSelectMatching,
   formatCount,
   formatValue,
   getField,
@@ -124,24 +123,18 @@ import {
   TOTAL_ROW_HEIGHT,
   TrailCell,
 } from "./grid-totals.tsx";
+import { RowActionsMenu, RowActionsTrigger, RowOpen } from "./row-features.tsx";
 import {
-  RowActionsMenu,
-  RowActionsTrigger,
   RowCheck,
-  RowOpen,
-  SelectionBarContent,
-  selectionBarClass,
-  SelectAllCheck,
+  SelectAll,
+  SelectedStatus,
+  SelectionBar,
   SelectionCell,
-  useKeepOffer,
-} from "./row-features.tsx";
+  type ReadOrder,
+} from "./row-selection.tsx";
 import { withData } from "./part-props.ts";
 import { rowRail, type RailView } from "@kikstart/filter-grid/ui";
-import {
-  useGridSelection,
-  useRowWindow,
-  type GridSelectionBinding,
-} from "./use-grid-feed.ts";
+import { useRowWindow } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { LoadingDots } from "./loading-dots.tsx";
 import { LayoutFrame } from "./pending-layout.tsx";
@@ -220,7 +213,7 @@ interface GridReorder {
   error?: string | null;
 }
 
-interface GridModel extends RowWindow, Partial<GridSelectionBinding> {
+interface GridModel extends RowWindow {
   fields: BaseFieldDef[];
   cells?: GridCells;
   groups?: GroupedRows;
@@ -285,11 +278,6 @@ interface GroupedRows {
   layout: SheetLayout;
 }
 
-interface SelectionControls {
-  allMatching: boolean;
-  selectMatching: () => void;
-}
-
 interface DataGridContextValue {
   props: GridModel;
   rows: GridRow[];
@@ -297,7 +285,8 @@ interface DataGridContextValue {
   handle: SheetHandle;
   rail: RailHandle | null;
   menu: MenuController<GridRow>;
-  selection: SelectionControls;
+  order: string[];
+  readOrder: ReadOrder;
   labelOf: (row: GridRow) => string;
   keyOf: (row: GridRow) => string;
   openRowId: string | null;
@@ -321,12 +310,8 @@ interface RowCellProps {
   row: GridRow;
 }
 
-interface SelectCellProps extends RowCellProps {
-  view: RowView;
-}
-
-function SelectCell({ row, view }: SelectCellProps) {
-  const { handle, keyOf } = useDataGrid();
+function SelectCell({ row }: RowCellProps) {
+  const { readOrder, keyOf } = useDataGrid();
   return (
     <div
       className="fg-cell fg-select-cell"
@@ -337,11 +322,7 @@ function SelectCell({ row, view }: SelectCellProps) {
         width: SELECT_COLUMN_WIDTH,
       }}
     >
-      <RowCheck
-        id={keyOf(row)}
-        checked={view.selected}
-        onPress={(event) => handle.api.pressRow(keyOf(row), event)}
-      />
+      <RowCheck id={keyOf(row)} readOrder={readOrder} />
     </div>
   );
 }
@@ -613,7 +594,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
   const reachable = view.cells.some((cell) => cell.tabIndex === 0);
   return (
     <>
-      <SelectCell row={row} view={view} />
+      <SelectCell row={row} />
       <RowNumberCell index={index} />
       <GroupLeadCell />
       {columns.map((column, col) => {
@@ -1191,7 +1172,6 @@ function GridBody() {
 interface SheetStatus {
   active: string;
   range: string;
-  selectedCount: number;
   copied: string;
 }
 
@@ -1230,78 +1210,18 @@ function ReorderError() {
   );
 }
 
-function SelectAll() {
-  const { rows, handle, selection } = useDataGrid();
-  return usePart(
-    handle,
-    "status",
-    { id: "select-all" },
-    {
-      children: (status: SheetStatus) => (
-        <SelectAllCheck
-          selected={status.selectedCount}
-          loaded={rows.length}
-          allMatching={selection.allMatching}
-          onToggle={handle.api.toggleAll}
-        />
-      ),
-    },
-    "span",
-  );
-}
-
-interface GridSelectionContentProps {
-  count: number;
-  children?: ReactNode;
-}
-
-function GridSelectionContent({ count, children }: GridSelectionContentProps) {
-  const { props, rows, entries, handle, selection } = useDataGrid();
-  const keepOffer = useKeepOffer({
-    grouped: entries !== null,
-    hasNext: props.hasNext,
-    pages: props.pages,
-  });
+function DataGridSelection({ children }: DataGridSelectionProps) {
+  const { props, entries, order } = useDataGrid();
   return (
-    <SelectionBarContent
-      count={count}
-      allMatching={selection.allMatching}
-      matchingCount={props.matchingCount}
-      canSelectMatching={canSelectMatching({
-        grouped: entries !== null,
-        hasNext: props.hasNext,
-        selected: count,
-        loaded: rows.length,
-      })}
-      loaded={rows.length}
-      keepOffer={keepOffer}
-      onSelectMatching={selection.selectMatching}
-      onClear={handle.api.clearSelection}
+    <SelectionBar
+      order={order}
+      grouped={entries !== null}
+      hasNext={props.hasNext}
+      pages={props.pages}
+      part="grid-selection"
     >
       {children}
-    </SelectionBarContent>
-  );
-}
-
-function DataGridSelection({ children }: DataGridSelectionProps) {
-  const { handle } = useDataGrid();
-  return usePart(
-    handle,
-    "status",
-    { id: "selection" },
-    withData(
-      {
-        className: (status: SheetStatus) =>
-          selectionBarClass(status.selectedCount),
-        children: (status: SheetStatus) => (
-          <GridSelectionContent count={status.selectedCount}>
-            {children}
-          </GridSelectionContent>
-        ),
-      },
-      { "data-part": "grid-selection" },
-    ),
-    "div",
+    </SelectionBar>
   );
 }
 
@@ -1312,7 +1232,7 @@ interface GridFrameProps extends GridModelProps {
 
 function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   const props = { ...given, onRowOpen: useRowOpener(given.onRowOpen) };
-  const { resetKey, selectionKey, onSelectionChange } = props;
+  const { resetKey } = props;
   const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
   const rows = props.groups?.rows ?? props.rows;
   const view = useValueFormat();
@@ -1337,18 +1257,11 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
       }
     });
   }, [scroller, floors, resetKey]);
-  const allMatching = props.allMatching ?? false;
   const [seenKey, setSeenKey] = useState(resetKey);
-  const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey);
   const [epoch, setEpoch] = useState(0);
-  const [selectionEpoch, setSelectionEpoch] = useState(0);
   if (seenKey !== resetKey) {
     setSeenKey(resetKey);
     setEpoch(epoch + 1);
-  }
-  if (seenSelectionKey !== selectionKey) {
-    setSeenSelectionKey(selectionKey);
-    setSelectionEpoch(selectionEpoch + 1);
   }
   // Rows are keyed by the mode: a row binds its cells once, and entering or leaving Edit mode draws them through another component.
   const editMode = editing ? "edit" : "read";
@@ -1398,7 +1311,6 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
     layout: props.groups?.layout ?? null,
     keepRow,
     onEndReached: props.onEndReached,
-    onSelectedChange: (ids) => onSelectionChange?.(ids, rows.length),
     onRowOpen: opens ? openRow : undefined,
     onRowMenu: props.rowActions
       ? (row) => press(row, "data-row-actions")
@@ -1413,6 +1325,8 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
     rows,
     columns.map((column) => column.field),
   );
+  const order = rows.map(keyOf);
+  const latestOrder = useLatest(order);
   const labelOf = (row: GridRow) =>
     formatRowLabel(props, columns[0]?.field, row, view);
 
@@ -1430,20 +1344,6 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
     handle.api.clear();
     scroller?.scrollTo({ top: 0 });
   }, [epoch, handle, scroller]);
-
-  useEffect(() => {
-    if (selectionEpoch > 0) {
-      handle.api.clearSelection();
-    }
-  }, [handle, selectionEpoch]);
-
-  const loadedCount = rows.length;
-  const isAllMatching = useLatest(props.isAllMatching);
-  useEffect(() => {
-    if (allMatching && loadedCount > 0 && isAllMatching.current?.()) {
-      handle.api.selectAll();
-    }
-  }, [handle, allMatching, loadedCount, isAllMatching]);
 
   const switching = useRef<SwitchingRow | null>(null);
   const { loading } = props;
@@ -1484,10 +1384,8 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
           handle,
           rail,
           menu,
-          selection: {
-            allMatching,
-            selectMatching: () => props.onSelectMatching?.(rows.map(keyOf)),
-          },
+          order,
+          readOrder: () => latestOrder.current,
           labelOf,
           keyOf,
           openRowId,
@@ -1727,11 +1625,7 @@ function DataGridStatus() {
               <FeedProgress />
               <ReorderError />
             </span>
-            <span
-              data-status="selected"
-              data-value={status.selectedCount}
-              hidden
-            />
+            <SelectedStatus loaded={rows.length} />
             <span data-status="active" data-value={status.active} hidden />
             <span data-status="range" data-value={status.range} hidden />
             <pre data-status="copied" hidden>
@@ -1824,7 +1718,7 @@ function GridTotalsRow({ totals }: GridTotalsRowProps) {
 }
 
 function DataGridBody({ children }: DataGridBodyProps) {
-  const { handle, update, layout, setScroller } = useDataGrid();
+  const { handle, update, layout, order, setScroller } = useDataGrid();
   const editing = use(GridEditContext);
   const [tooltip] = useState(createCellTooltip);
   const patch = (key: string, change: Partial<ColumnState>) =>
@@ -1874,7 +1768,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
               totalWidth={layout.totalWidth}
               pinStart={layout.pinStart}
               paint={layout.paint}
-              selectAll={<SelectAll />}
+              selectAll={<SelectAll order={order} />}
               leading={
                 <>
                   <RowNumberHeaderCell />
@@ -2028,7 +1922,6 @@ function useHeaderQueryControls() {
 function FlatRoot({ children, ...host }: DataGridRootProps) {
   const { def } = useFilterGridMeta();
   const rowWindow = useRowWindow();
-  const selection = useGridSelection();
   const reorder = useGridReorder();
   return (
     <GridModelRoot
@@ -2036,7 +1929,6 @@ function FlatRoot({ children, ...host }: DataGridRootProps) {
       fields={def.fields}
       keyField={resolveKeyField(def)}
       {...rowWindow}
-      {...selection}
       {...reorder}
     >
       {children}
@@ -2177,7 +2069,6 @@ export function GroupedModel({
   const format = useFormat();
   const formatGridProblem = useFormatGridProblem();
   const view = useValueFormat();
-  const { onSelectionChange, selectionKey } = useGridSelection();
   const context: GroupFormat = {
     format,
     formatGridProblem,
@@ -2191,8 +2082,6 @@ export function GroupedModel({
       {...host}
       fields={def.fields}
       keyField={resolveKeyField(def)}
-      onSelectionChange={onSelectionChange}
-      selectionKey={selectionKey}
       rows={[]}
       hasNext={false}
       onEndReached={ignoreEnd}

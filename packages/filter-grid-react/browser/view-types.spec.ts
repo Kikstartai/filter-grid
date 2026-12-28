@@ -10,12 +10,6 @@ const selected = (page: Page) => page.locator("[data-selection=rows]");
 const ticked = (page: Page) =>
   page.locator('[data-select-row][aria-checked="true"]');
 
-function readTicked(page: Page): Promise<string[]> {
-  return ticked(page).evaluateAll((els) =>
-    els.map((el) => el.getAttribute("data-select-row") ?? "").sort(),
-  );
-}
-
 test.describe("the view type switch", () => {
   test("each icon names itself on hover and on keyboard focus", async ({
     page,
@@ -51,35 +45,24 @@ test.describe("the view type switch", () => {
   });
 });
 
-test("ticked rows stay ticked through every view type, and a new query clears them", async ({
+test("ticked rows are cleared by every view type switch and by a new query", async ({
   page,
 }) => {
   await openGrid(page, "/table");
-  await checks(page).nth(0).click();
-  await checks(page).nth(1).click();
-  const ids = await readTicked(page);
-  expect(ids).toHaveLength(2);
   for (const name of ["Cards", "Board", "List", "Table"]) {
+    await checks(page).nth(0).click();
+    await checks(page).nth(1).click();
+    await expect(selected(page)).toHaveText("2 selected");
     await option(page, name).click();
     await expect(option(page, name)).toBeChecked();
-    await expect(selected(page)).toHaveText("2 selected");
-    await expect.poll(() => readTicked(page)).toEqual(ids);
+    await expect(checks(page).first()).toBeVisible();
+    await expect(ticked(page)).toHaveCount(0);
+    await expect(selected(page)).toBeHidden();
   }
+  await checks(page).nth(0).click();
+  await expect(ticked(page)).toHaveCount(1);
   await page.getByRole("searchbox").fill("Apple");
   await expect(ticked(page)).toHaveCount(0);
-});
-
-test("a range started in one view type goes on in the next", async ({
-  page,
-}) => {
-  await openGrid(page, "/list");
-  await checks(page).nth(0).click();
-  await option(page, "Cards").click();
-  await expect(page.locator("[data-part=cards]")).toBeVisible();
-  await checks(page)
-    .nth(3)
-    .click({ modifiers: ["Shift"] });
-  await expect(selected(page)).toHaveText("4 selected");
 });
 
 test.describe("the list", () => {

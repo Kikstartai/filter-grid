@@ -146,7 +146,7 @@ export function testSelectAll(viewType: "cards" | "list" | "table") {
     });
   }
 
-  test(`leaving the ${viewType} with everything matching selected keeps it, and unticking one row there ends it`, async ({
+  test(`in the ${viewType}, unticking one row or leaving the view type ends everything matching`, async ({
     page,
   }) => {
     await open(page);
@@ -154,17 +154,20 @@ export function testSelectAll(viewType: "cards" | "list" | "table") {
     await offer(page).click();
     const matching = page.locator("[data-selection=matching]");
     await expect(matching).toBeVisible();
+    await checks(page).first().click();
+    await expect(selectedRows(page)).toHaveText(`${PAGE_SIZE - 1} selected`);
+    await box(page).click();
+    await offer(page).click();
+    await expect(matching).toBeVisible();
     await page
       .getByRole("radio", { name: viewType === "cards" ? "Table" : "Cards" })
       .click();
     await expect(
       page.locator(viewType === "cards" ? ".fg-row" : ".fg-cards-slot").first(),
     ).toBeVisible();
-    await expect(matching).toBeVisible();
-    await expectState(page, "true");
-    await expect(checks(page).first()).toBeChecked();
-    await checks(page).first().click();
-    await expect(selectedRows(page)).toHaveText(`${PAGE_SIZE - 1} selected`);
+    await expect(matching).toBeHidden();
+    await expectState(page, "false");
+    await expect(checks(page).first()).not.toBeChecked();
   });
 
   test(`in the ${viewType}, a tick draws no title again`, async ({ page }) => {

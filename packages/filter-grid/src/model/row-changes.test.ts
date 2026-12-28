@@ -189,25 +189,6 @@ for (const [path, holdsAllRows] of [
       expect(stores.selection.get().allMatching).toBe(true);
     });
 
-    test("a patch clears nothing over a row another view selected and these rows never held", async () => {
-      const { actions, stores } = await mount(holdsAllRows);
-      pick(stores.selection, "elsewhere");
-      actions.patchRows([]);
-      await flush();
-      expect(stores.selection.get().ids).toEqual(["elsewhere"]);
-      actions.refresh();
-      await flush();
-      expect(stores.selection.get().ids).toEqual(["elsewhere"]);
-    });
-
-    test("a row another view selected is cleared when it is removed during Edit mode", async () => {
-      const { actions, stores } = await mount(holdsAllRows);
-      pick(stores.selection, "elsewhere");
-      stores.query.setEdit(true);
-      actions.removeRows(["elsewhere"]);
-      expect(stores.selection.get().ids).toEqual([]);
-    });
-
     test("a patch that takes a selected row out of the query clears it in every view", async () => {
       for (const reader of ["rows", "groups", "board"] as const) {
         const { actions, stores } = await mount(holdsAllRows, reader);
@@ -222,18 +203,6 @@ for (const [path, holdsAllRows] of [
         await flush();
         expect(stores.selection.get().ids).toEqual([]);
       }
-    });
-
-    test("a patch that takes a row these never held out of the query clears it", async () => {
-      const { actions, stores } = await mount(holdsAllRows);
-      stores.query.dispatch(OPEN);
-      await flush();
-      pick(stores.selection, "elsewhere");
-      const row = { id: "elsewhere", name: "z", status: "open", points: 1 };
-      actions.patchRows([row]);
-      expect(stores.selection.get().ids).toEqual(["elsewhere"]);
-      actions.patchRows([{ ...row, status: "done" }]);
-      expect(stores.selection.get().ids).toEqual([]);
     });
 
     test("while everything matching is selected, removing a held row clears the selection and one never read does not", async () => {

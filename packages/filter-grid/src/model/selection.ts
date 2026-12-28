@@ -25,7 +25,7 @@ function readIdSet(ids: string[]): Set<string> {
   return known;
 }
 
-// How many of the rows a view has loaded are ticked: the selection may also hold rows only another view has loaded.
+// How many of the loaded rows are ticked: the selection may also hold rows of a group closed since.
 export function countLoaded(
   { ids, allMatching }: SelectionState,
   order: string[],
@@ -100,7 +100,7 @@ function dropIds(ids: string[], dropped: string[]): string[] {
   return ids.filter((id) => !gone.has(id));
 }
 
-// The one owner of what is selected. A view draws from it and reports each press with the ids it has loaded, in the order it shows them, so a view type switch changes nothing here.
+// The one owner of what is selected. A view draws from it and reports each press with the ids it has loaded, in the order it shows them.
 export function createSelectionStore(): SelectionStore {
   const store = createStore<SelectionState>(NONE);
   let anchor: RangeAnchor | null = null;
@@ -114,7 +114,7 @@ export function createSelectionStore(): SelectionStore {
     const next = readIdSet(held).has(id) ? dropIds(held, [id]) : [...held, id];
     change(next, { id, base: next });
   };
-  // A range keeps what was selected when it started. One whose first row this view has not loaded starts again at the row pressed.
+  // A range keeps what was selected when it started. One whose first row is no longer loaded starts again at the row pressed.
   const extend = (id: string, order: string[]) => {
     const { ids, allMatching } = store.get();
     if (allMatching) {

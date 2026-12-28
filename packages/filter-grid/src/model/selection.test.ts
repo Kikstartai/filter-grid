@@ -36,7 +36,7 @@ describe("the selection", () => {
     expect(selection.get().ids).toEqual(["d", "b", "a"]);
   });
 
-  test("a range whose first row this view has not loaded starts at the row pressed", () => {
+  test("a range whose first row is no longer loaded starts at the row pressed", () => {
     const selection = createSelectionStore();
     selection.press("elsewhere", LOADED, false);
     selection.press("c", LOADED, true);
@@ -45,7 +45,7 @@ describe("the selection", () => {
     expect(selection.get().ids).toEqual(["elsewhere", "c", "d"]);
   });
 
-  test("select all ticks every loaded row, then none of them, and leaves another view's rows", () => {
+  test("select all ticks every loaded row, then none of them, and leaves a closed group's rows", () => {
     const selection = createSelectionStore();
     selection.press("elsewhere", LOADED, false);
     selection.press("b", LOADED, false);
@@ -75,13 +75,13 @@ describe("the selection", () => {
     expect(selection.get()).toEqual({ ids: [], allMatching: false });
   });
 
-  test("only the rows a view has loaded count towards its select all box", () => {
+  test("only the loaded rows count towards its select all box", () => {
     const some = { ids: ["a", "elsewhere"], allMatching: false };
     expect(countLoaded(some, LOADED)).toBe(1);
     expect(countLoaded({ ids: [], allMatching: true }, LOADED)).toBe(4);
   });
 
-  test("a new query clears it and a view type switch does not", () => {
+  test("a new query or view type clears it, and opening a row does not", () => {
     const { state } = createGridStores(
       TEST_DEF,
       createMemorySource(TEST_DEF, []),
@@ -89,16 +89,20 @@ describe("the selection", () => {
     );
     const { query, selection } = state;
     selection.press("a", LOADED, false);
-    query.setViewType("cards");
     query.setOpenRow("a");
+    query.setViewType("table");
     expect(selection.get().ids).toEqual(["a"]);
-    query.dispatch({ type: "setSearch", value: "acme" });
+    query.setViewType("cards");
     expect(selection.get().ids).toEqual([]);
     selection.selectMatching();
     query.setViewType("list");
-    expect(selection.get().allMatching).toBe(true);
-    query.dispatch({ type: "setSort", field: "total", direction: "asc" });
     expect(selection.get().allMatching).toBe(false);
+    selection.press("a", LOADED, false);
+    query.replace(query.getQuery(), "table");
+    expect(selection.get().ids).toEqual([]);
+    selection.press("a", LOADED, false);
+    query.dispatch({ type: "setSearch", value: "acme" });
+    expect(selection.get().ids).toEqual([]);
   });
 
   test("select all matching is offered over a full page with more to come, never over groups", () => {

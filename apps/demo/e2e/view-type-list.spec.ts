@@ -32,12 +32,6 @@ const selectedCount = (page: Page) => page.locator("[data-selection=rows]");
 const selectedMatching = (page: Page) =>
   page.locator("[data-selection=matching]");
 
-function readTicked(page: Page): Promise<string[]> {
-  return ticked(page).evaluateAll((els) =>
-    els.map((el) => el.getAttribute("data-select-row") ?? "").sort(),
-  );
-}
-
 test("journey 1: a view type the def does not offer opens the table, with its Columns menu and no Board to pick", async ({
   page,
 }) => {
@@ -88,32 +82,23 @@ test("journey 2: the second icon is List, and it shows one line per order that l
     .toBeGreaterThan(before);
 });
 
-test("journey 3: two rows ticked in the table stay ticked in the cards, the list and the board, and Clear clears them", async ({
+test("journey 3: rows ticked in one view type are cleared by a switch to the next", async ({
   page,
 }) => {
   await open(page, "/memory");
-  await checks(page).nth(0).click();
-  await checks(page).nth(1).click();
-  await expect(selectedCount(page)).toHaveText("2 selected");
-  const ids = await readTicked(page);
-  expect(ids).toHaveLength(2);
-  for (const name of ["Cards", "List", "Board"]) {
+  for (const name of ["Cards", "List", "Board", "Table"]) {
+    await checks(page).nth(0).click();
+    await checks(page).nth(1).click();
+    await expect(selectedCount(page)).toHaveText("2 selected");
     await option(page, name).click();
     await expect(option(page, name)).toBeChecked();
-    await expect(selectedCount(page)).toHaveText("2 selected");
-    // These two lie further down their lane than the board has drawn.
-    if (name !== "Board") {
-      await expect.poll(() => readTicked(page)).toEqual(ids);
-    }
+    await expect(checks(page).first()).toBeVisible();
+    await expect(ticked(page)).toHaveCount(0);
+    await expect(selectedCount(page)).toBeHidden();
   }
-  await page.getByRole("button", { name: "Clear selection" }).click();
-  await expect(ticked(page)).toHaveCount(0);
-  await option(page, "Table").click();
-  await expect(checks(page).first()).toBeVisible();
-  await expect(ticked(page)).toHaveCount(0);
 });
 
-test("journey 4: every matching order stays selected from the list to the cards, and a new sort clears it", async ({
+test("journey 4: a switch from the list to the cards clears every matching order", async ({
   page,
 }) => {
   await open(page, "/orders?view-type=list&f.region.in=gauteng");
@@ -127,17 +112,6 @@ test("journey 4: every matching order stays selected from the list to the cards,
   await expect(
     page.locator("[data-part=cards] [data-card]").first(),
   ).toBeVisible();
-  await expect(selectedMatching(page)).toBeVisible();
-  await expect(
-    page.locator('[data-select-row][aria-checked="false"]'),
-  ).toHaveCount(0);
-  await page.locator("[data-part=sort-button]").click();
-  await page
-    .getByRole("menu")
-    .getByText("Total", { exact: false })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/sort=total/);
   await expect(selectedMatching(page)).toBeHidden();
   await expect(ticked(page)).toHaveCount(0);
 });

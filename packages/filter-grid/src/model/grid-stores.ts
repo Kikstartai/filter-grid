@@ -231,10 +231,16 @@ function createState(
     capabilities.holdsAllRows ? null : rows,
   );
   const selection = createSelectionStore();
+  // Another query or view type loads other rows, so nothing stays selected that the user cannot see.
   let selectedFrom = query.getQuery();
+  let selectedIn = query.getViewType();
   query.subscribe(() => {
-    if (query.getQuery() !== selectedFrom) {
+    if (
+      query.getQuery() !== selectedFrom ||
+      query.getViewType() !== selectedIn
+    ) {
       selectedFrom = query.getQuery();
+      selectedIn = query.getViewType();
       selection.clear();
     }
   });

@@ -57,7 +57,6 @@ export function createRowChangeActions(
   const listHeld = () =>
     rows.getState().rows.map((row) => readRowKey(def, row));
 
-  // Another view may have ticked rows these never held, so only the ones held here can be dropped here.
   const listHeldSelected = () => listHeld().filter(selection.isSelected);
 
   const clearUnheld = (selected: string[]) => {
@@ -74,7 +73,7 @@ export function createRowChangeActions(
     }
   };
 
-  // Only another view may have ticked these, so no reload of the rows here would find them gone: they go at once, in Edit mode too.
+  // A grouped table and a board keep their selection through the reload, so a row known to be gone clears it here.
   const clearPicked = (keys: string[]) => {
     if (selection.get().ids.some((id) => keys.includes(id))) {
       selection.clear();
@@ -95,20 +94,19 @@ export function createRowChangeActions(
 
   return {
     refresh: () => unlessEditing(reload),
-    patchRows: (saved) => {
-      // A flat view drops its own rows through the patch; a board and groups only read theirs again.
-      const held = new Set(board.get() || groups.get() ? [] : listHeld());
-      const left = saved
-        .filter((row) => !source.matchesRow(query.getQuery(), row))
-        .map((row) => readRowKey(def, row));
-      clearPicked(left.filter((key) => !held.has(key)));
-      unlessEditing(() =>
-        change(() => patchSavedRows(def, source, rows, saved)),
-      );
-    },
-    removeRows: (keys) => {
-      clearPicked(keys);
-      unlessEditing(() => change(() => rows.removeRows(keys)));
-    },
+    patchRows: (saved) =>
+      unlessEditing(() => {
+        change(() => patchSavedRows(def, source, rows, saved));
+        clearPicked(
+          saved
+            .filter((row) => !source.matchesRow(query.getQuery(), row))
+            .map((row) => readRowKey(def, row)),
+        );
+      }),
+    removeRows: (keys) =>
+      unlessEditing(() => {
+        change(() => rows.removeRows(keys));
+        clearPicked(keys);
+      }),
   };
 }

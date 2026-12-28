@@ -45,7 +45,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 **Components**
 
-- **View types (table, list, cards, board).** The same query shows as a table, one line per row, cards or a board; the def lists the ones a grid offers, and a selection stays through a switch.
+- **View types (table, list, cards, board).** The same query shows as a table, one line per row, cards or a board; the def lists the ones a grid offers.
 - **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
   - **Pill bar.** Each filter is a pill that opens its control in a popover; Add filter lists the rest.
   - **Sidebar.** The filters stay open in a side panel for browsing, a drawer on a phone.

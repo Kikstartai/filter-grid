@@ -23,7 +23,7 @@ export function CardColumnsControl({
   const labelId = useId();
   return (
     <div className="demo-card-columns">
-      <span id={labelId}>Max cards per row</span>
+      <span id={labelId}>Cards per row, at most</span>
       <SegmentedControl
         aria-labelledby={labelId}
         data-part="card-columns"

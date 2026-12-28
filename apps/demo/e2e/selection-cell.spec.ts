@@ -64,7 +64,8 @@ function readTopRow() {
       problems.push(`clipped: ${name}`);
     }
   }
-  const next = cell.nextElementSibling?.getBoundingClientRect();
+  const line = cell.closest(".fg-list-top") ?? cell;
+  const next = line.nextElementSibling?.getBoundingClientRect();
   if (next && next.height > 0 && next.top < box.bottom - 1) {
     problems.push("the rows overlap the top row");
   }

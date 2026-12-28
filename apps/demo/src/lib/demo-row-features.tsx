@@ -38,7 +38,7 @@ function describeSelection(def: BaseGridDef, selection: RowSelection): string {
   return "no rows";
 }
 
-function BulkAction({ def }: BulkActionProps) {
+export function BulkAction({ def }: BulkActionProps) {
   const selection = useRowSelection();
   const { clearSelection } = useFilterGridActions();
   const [target, setTarget] = useState<string | null>(null);

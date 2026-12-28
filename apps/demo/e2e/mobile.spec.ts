@@ -383,3 +383,54 @@ test("journey 6 of the composition: on /storefront, Filters opens the drawer wit
   await drawer.locator("[data-sidebar-close]").click();
   await expect(drawer).toHaveCount(0);
 });
+
+test("journey 4: on a phone, the list's select all box moves nothing and overlaps nothing", async ({
+  page,
+}) => {
+  await openList(page, "/orders?f.region.in=gauteng");
+  const places = () =>
+    page.evaluate(() =>
+      [
+        "[data-select-all]",
+        "[data-part=list-top]",
+        "[data-part=list-scroller]",
+        "[data-select-row]",
+      ].map((selector) => {
+        const rect = document.querySelector(selector)?.getBoundingClientRect();
+        return rect && [rect.x, rect.y, rect.width, rect.height];
+      }),
+    );
+  const before = await places();
+  const selectAll = page.getByRole("checkbox", {
+    name: "Select all loaded rows",
+  });
+  const bar = page.locator("[data-part=list-selection]");
+  await selectAll.click();
+  await expect(bar.getByRole("status")).toHaveText("500 selected");
+  await expect(bar.locator("[data-select-matching]")).toBeVisible();
+  expect(await places()).toEqual(before);
+  const overlapping = await page.evaluate(() => {
+    const shown = [
+      ...document.querySelectorAll(
+        ".fg-list-top button, .fg-list-top [role=status], [data-part=list-scroller]",
+      ),
+    ].filter((el) => getComputedStyle(el).visibility === "visible");
+    const boxes = shown.map((el) => el.getBoundingClientRect());
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.right > b.left + 0.5 &&
+            b.right > a.left + 0.5 &&
+            a.bottom > b.top + 0.5 &&
+            b.bottom > a.top + 0.5,
+        ),
+    ).length;
+  });
+  expect(overlapping).toBe(0);
+  await expectNoSidewaysScroll(page);
+  await bar.locator("[data-select-matching]").click();
+  await expect(bar.locator("[data-selection=matching]")).toBeVisible();
+  expect(await places()).toEqual(before);
+});

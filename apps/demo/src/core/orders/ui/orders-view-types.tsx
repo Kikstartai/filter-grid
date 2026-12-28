@@ -15,6 +15,7 @@ import {
 import { CardDefProvider } from "@/lib/demo-card";
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
+import { BulkAction } from "@/lib/demo-row-features";
 
 import { ORDERS_CELLS } from "../orders-cells";
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
@@ -41,6 +42,7 @@ export function OrdersCardList() {
       def={ORDERS_GRID_DEF}
       titleField="order_number"
       card={OrderCard}
+      selectionActions={<BulkAction def={ORDERS_GRID_DEF} />}
     />
   );
 }

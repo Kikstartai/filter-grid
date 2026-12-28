@@ -40,9 +40,9 @@ describe("the list", () => {
       endFields: ["region", "note"],
     });
     expect(html).toContain(
-      '<div class="fg-list-title"><bdi>Name 0</bdi></div><dl class="fg-list-end"><div class="fg-card-detail"><dt><bdi>Region:</bdi></dt><dd><bdi>North</bdi></dd></div></dl>',
+      '<div class="fg-list-title"><bdi>Name 0</bdi></div><dl class="fg-list-end"><div class="fg-list-value" style="--fg-list-value:150px"><dt><bdi>Region:</bdi></dt><dd><bdi>North</bdi></dd></div>',
     );
-    expect(html).not.toContain("Note:");
+    expect(html).toContain('<div class="fg-list-value" data-blank=""');
     expect(html).not.toContain("fg-list-icon");
   });
 

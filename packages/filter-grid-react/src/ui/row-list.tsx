@@ -1,19 +1,26 @@
 "use client";
 
-import type { ComponentType } from "react";
+import type { ComponentType, CSSProperties } from "react";
 
-import { resolveCardContent, type GridRow } from "@kikstart/filter-grid";
+import {
+  COLUMN_DEFAULT_WIDTH,
+  getFieldValue,
+  resolveCardContent,
+  type BaseFieldDef,
+  type GridRow,
+} from "@kikstart/filter-grid";
+import { formatCell } from "@kikstart/filter-grid/messages";
 import { LIST_ROW_ESTIMATE } from "@kikstart/filter-grid/ui";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
-  CardDetails,
   CardTitle,
   CardValue,
   NO_CELLS,
   type CardDrawingProps,
 } from "./card-content.tsx";
 import type { GridCells } from "./fields.ts";
+import { useFormat, useValueFormat } from "./messages.tsx";
 import { CardActions, type RowFeatureProps } from "./row-features.tsx";
 import { RowCheck, type RowSelectionProps } from "./row-selection.tsx";
 import { VirtualList } from "./virtual-list.tsx";
@@ -25,6 +32,49 @@ export interface RowIconProps {
 }
 
 export type RowIcon = ComponentType<RowIconProps>;
+
+interface ListEndProps {
+  row: GridRow;
+  fields: BaseFieldDef[];
+  cells: GridCells;
+}
+
+// Each value is as wide as its table column, so the values line up down the list; a blank one keeps its place, unseen and unread.
+function ListEnd({ row, fields, cells }: ListEndProps) {
+  const format = useFormat();
+  const view = useValueFormat();
+  return (
+    <dl className="fg-list-end">
+      {fields.map((field) => {
+        const blank = !formatCell(
+          format,
+          field,
+          getFieldValue(field, row),
+          view,
+        );
+        return (
+          <div
+            key={field.key}
+            className="fg-list-value"
+            data-blank={blank ? "" : undefined}
+            style={
+              {
+                "--fg-list-value": `${field.width ?? COLUMN_DEFAULT_WIDTH}px`,
+              } as CSSProperties
+            }
+          >
+            <dt>
+              <bdi>{field.label}:</bdi>
+            </dt>
+            <dd>
+              <CardValue field={field} row={row} cells={cells} />
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
 
 interface ListRowProps extends CardDrawingProps {
   icon?: RowIcon;
@@ -52,12 +102,7 @@ function ListRow({
             <CardValue field={content.title} row={row} cells={cells} />
           </CardTitle>
         </div>
-        <CardDetails
-          className="fg-list-end"
-          row={row}
-          fields={content.details}
-          cells={cells}
-        />
+        <ListEnd row={row} fields={content.details} cells={cells} />
       </div>
       <CardActions id={id} row={row} features={features} />
     </div>

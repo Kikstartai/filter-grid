@@ -109,6 +109,21 @@ test.describe("the list", () => {
     `);
   });
 
+  test("the end values line up down the list, and none breaks onto a second line", async ({
+    page,
+  }) => {
+    await openGrid(page, "/list");
+    const ends = await page
+      .locator(".fg-list-value:last-child")
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().x));
+    expect(ends.length).toBeGreaterThan(5);
+    expect(new Set(ends).size).toBe(1);
+    const heights = await rows(page).evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().height),
+    );
+    expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+  });
+
   test("the actions button shows on hover, on focus and while its menu is open, and moves nothing", async ({
     page,
   }) => {

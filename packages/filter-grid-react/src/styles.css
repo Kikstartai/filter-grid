@@ -857,10 +857,24 @@
 :where(.fg-list-end) {
   display: flex;
   flex: 0 1 auto;
-  gap: var(--ui-spacing) calc(var(--ui-spacing) * 6);
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 3);
+  min-inline-size: 0;
+  max-inline-size: 65%;
   margin: 0;
   color: var(--ui-muted-foreground);
   font-size: calc(var(--ui-font-size) - 0.125rem);
+}
+
+:where(.fg-list-value) {
+  flex: 0 1 auto;
+  inline-size: var(--fg-list-value);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.fg-list-value[data-blank]) {
+  visibility: hidden;
 }
 
 :where(.fg-list-end) :where(dt) {
@@ -908,7 +922,16 @@
 
   :where(.fg-list-end) {
     flex-wrap: wrap;
-    column-gap: calc(var(--ui-spacing) * 3);
+    max-inline-size: none;
+    row-gap: 0;
+  }
+
+  :where(.fg-list-value) {
+    inline-size: auto;
+  }
+
+  :where(.fg-list-value[data-blank]) {
+    display: none;
   }
 
   :where(.fg-list-end) :where(dd) {

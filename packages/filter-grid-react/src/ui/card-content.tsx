@@ -45,15 +45,9 @@ interface CardDetailsProps {
   row: GridRow;
   fields: BaseFieldDef[];
   cells: GridCells;
-  className?: string;
 }
 
-export function CardDetails({
-  row,
-  fields,
-  cells,
-  className = "fg-card-details",
-}: CardDetailsProps) {
+export function CardDetails({ row, fields, cells }: CardDetailsProps) {
   const format = useFormat();
   const view = useValueFormat();
   const shown = fields.filter((field) =>
@@ -63,7 +57,7 @@ export function CardDetails({
     return null;
   }
   return (
-    <dl className={className}>
+    <dl className="fg-card-details">
       {shown.map((field) => (
         <div key={field.key} className="fg-card-detail">
           <dt>

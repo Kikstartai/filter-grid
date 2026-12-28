@@ -861,7 +861,7 @@
     .fg-row-check,
     .fg-row-actions,
     .fg-list-end
-      :is(a, button, input, select, textarea, summary, [role="button"], [title])
+      :is(a, button, input, select, textarea, summary, label, [tabindex])
   ) {
   position: relative;
   z-index: 1;

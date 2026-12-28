@@ -36,7 +36,7 @@ Each rule lives in one file. Read the part for what you are changing, and update
 
 State flows one way: action, query store, then the stores that load rows, groups, lanes and summaries; the query store also writes the URL. The memory source and the Drizzle package are two implementations of the same query semantics. A change to what a query means needs both, a case in `apps/demo/src/lib/grid-conformance`, and both `test` (memory) and `test:db` (Drizzle).
 
-In a cloud session (`CLAUDE_CODE_REMOTE` is `true`), there is no database: do not run `test:db` or `e2e`, and say in your report which of them the change still needs on a local machine. If packages are missing, run `bun install`. `docs/CLOUD.md` has the reasons.
+In a cloud session (`CLAUDE_CODE_REMOTE` is `true`), there is no database, and the database tests (`test:db`, `e2e`, `e2e:dev`) run on a local machine only. Do not run them or install a database for them, even when asked to finish without the user: say that they run locally. If the change could break one, name it once, in one line of the final report; a change to wording or docs that no test reads needs no mention. If packages are missing, run `bun install`. `docs/CLOUD.md` has the reasons.
 
 ## Traps
 

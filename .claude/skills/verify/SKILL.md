@@ -11,7 +11,7 @@ description: Check a change by using the filter-grid demo in a real browser, as 
    - In the desktop app, use the Browser pane.
    - In a cloud session, use Playwright from `apps/demo` with `executablePath: process.env.CHROME_PATH`. Put the script in `apps/demo/test-results/`, which git ignores.
 4. Look at a screenshot and check the console for errors.
-5. Say what you did, what it showed, and what still needs a check on a local machine. If the demo did not build or start, give the error.
+5. Say what you did, what it showed, and, in one line, any check the change still needs on a local machine (`CLAUDE.md` says when to name one). If the demo did not build or start, give the error.
 
 ## Which pages work
 

@@ -18,7 +18,7 @@
     "test:browser": {
       "dependsOn": ["^build"],
       "cache": false,
-      "env": ["BROWSER_PORT", "CI"]
+      "env": ["BROWSER_PORT", "CHROME_PATH", "CI"]
     },
     "dev": {
       "dependsOn": ["^build"],

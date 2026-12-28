@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    // A Claude Code cloud VM sets this to its own Chrome; elsewhere Playwright uses the browser it installed.
+    launchOptions: { executablePath: process.env.CHROME_PATH },
   },
   projects: [
     {

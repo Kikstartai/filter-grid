@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@ui-sdk/react/button";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import {
   Menu,
   MenuContent,
@@ -17,8 +18,11 @@ import { createElement, useEffect, type ReactNode } from "react";
 import {
   canSelectMatching,
   formatValue,
+  mayOfferMatching,
+  readSelectAll,
   type BaseFieldDef,
   type GridRow,
+  type LoadedSelection,
   type ValueFormat,
   getFieldValue,
 } from "@kikstart/filter-grid";
@@ -182,11 +186,34 @@ export function RowCheck({ id, checked, onPress }: RowCheckProps) {
   );
 }
 
+interface SelectAllCheckProps extends LoadedSelection {
+  onToggle: () => void;
+}
+
+export function SelectAllCheck({
+  onToggle,
+  ...selection
+}: SelectAllCheckProps) {
+  const format = useFormat();
+  return (
+    <Checkbox
+      aria-label={format("select-all")}
+      data-select-all
+      checked={readSelectAll(selection)}
+      onCheckedChange={onToggle}
+    >
+      <CheckboxIndicator />
+    </Checkbox>
+  );
+}
+
 export interface SelectionBarProps {
   count: number;
   allMatching: boolean;
   matchingCount?: string | null;
   canSelectMatching: boolean;
+  loaded: number;
+  keepOffer: boolean;
   onSelectMatching: () => void;
   onClear: () => void;
   children?: ReactNode;
@@ -212,12 +239,31 @@ function SelectionSummary({
   );
 }
 
+// Holds the offer's size in a narrow bar, where the offer takes a line of its own; the styles hide it and drop it from a wide one.
+function OfferPlace({
+  keepOffer,
+  matchingCount,
+}: Pick<SelectionBarProps, "keepOffer" | "matchingCount">) {
+  const format = useFormat();
+  if (!keepOffer) {
+    return null;
+  }
+  return (
+    <Button className="fg-selection-place" aria-hidden disabled tabIndex={-1}>
+      <bdi>{format("select-all-matching", { rows: matchingCount ?? "" })}</bdi>
+    </Button>
+  );
+}
+
 function SelectMatchingButton({
   allMatching,
   matchingCount,
   canSelectMatching,
   onSelectMatching,
-}: Omit<SelectionBarProps, "count" | "onClear">) {
+}: Pick<
+  SelectionBarProps,
+  "allMatching" | "matchingCount" | "canSelectMatching" | "onSelectMatching"
+>) {
   const format = useFormat();
   if (allMatching || !canSelectMatching || !matchingCount) {
     return null;
@@ -233,10 +279,22 @@ export function SelectionBarContent(props: SelectionBarProps) {
   const format = useFormat();
   return (
     <>
-      <span role="status">
+      <span
+        className="fg-selection-count"
+        role="status"
+        data-matching={props.allMatching ? "" : undefined}
+        data-widest={
+          props.allMatching
+            ? undefined
+            : format("selected-rows", { count: props.loaded })
+        }
+      >
         <SelectionSummary {...props} />
       </span>
-      <SelectMatchingButton {...props} />
+      <span className="fg-selection-offer">
+        <OfferPlace {...props} />
+        <SelectMatchingButton {...props} />
+      </span>
       <Button data-selection-clear onClick={props.onClear}>
         <bdi>{format("clear-selection")}</bdi>
       </Button>
@@ -309,10 +367,36 @@ export function useRowPicker(config: RowPickerConfig): RowPicker {
   };
 }
 
+interface PickerSelectAllProps {
+  picker: RowPicker;
+}
+
+export function PickerSelectAll({ picker }: PickerSelectAllProps) {
+  const { handle, total, allMatching } = picker;
+  return usePart(
+    handle,
+    "status",
+    { id: "select-all" },
+    {
+      className: "fg-select-all",
+      children: (status: PickerStatus) => (
+        <SelectAllCheck
+          selected={status.selectedCount}
+          loaded={total}
+          allMatching={allMatching}
+          onToggle={handle.api.toggleAll}
+        />
+      ),
+    },
+    "span",
+  );
+}
+
 interface PickerSelectionBarProps {
   picker: RowPicker;
   matchingCount?: string | null;
   hasNext: boolean;
+  pages?: number;
   part: string;
   children?: ReactNode;
 }
@@ -321,6 +405,7 @@ export function PickerSelectionBar({
   picker,
   matchingCount,
   hasNext,
+  pages,
   part,
   children,
 }: PickerSelectionBarProps) {
@@ -344,6 +429,8 @@ export function PickerSelectionBar({
               selected: status.selectedCount,
               loaded: total,
             })}
+            loaded={total}
+            keepOffer={mayOfferMatching({ grouped: false, hasNext, pages })}
             onSelectMatching={selectMatching}
             onClear={handle.api.clear}
           >

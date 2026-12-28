@@ -2,7 +2,6 @@
 
 import type { GridCell, ReorderMessage, VirtualItem } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
-import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
 import {
   usePart,
@@ -34,6 +33,7 @@ import {
   listSortableFields,
   planHeaderSortPress,
   listTotalFields,
+  mayOfferMatching,
   manualOrderAction,
   readRowKey,
   resolveKeyField,
@@ -132,6 +132,7 @@ import {
   RowOpen,
   SelectionBarContent,
   selectionBarClass,
+  SelectAllCheck,
   SelectionCell,
 } from "./row-features.tsx";
 import { withData } from "./part-props.ts";
@@ -1230,23 +1231,19 @@ function ReorderError() {
 }
 
 function SelectAll() {
-  const { rows, handle } = useDataGrid();
-  const format = useFormat();
-  const loaded = rows.length;
+  const { rows, handle, selection } = useDataGrid();
   return usePart(
     handle,
     "status",
     { id: "select-all" },
     {
       children: (status: SheetStatus) => (
-        <Checkbox
-          aria-label={format("select-all")}
-          data-select-all
-          checked={loaded > 0 && status.selectedCount === loaded}
-          onCheckedChange={handle.api.toggleAll}
-        >
-          <CheckboxIndicator />
-        </Checkbox>
+        <SelectAllCheck
+          selected={status.selectedCount}
+          loaded={rows.length}
+          allMatching={selection.allMatching}
+          onToggle={handle.api.toggleAll}
+        />
       ),
     },
     "span",
@@ -1270,6 +1267,12 @@ function GridSelectionContent({ count, children }: GridSelectionContentProps) {
         hasNext: props.hasNext,
         selected: count,
         loaded: rows.length,
+      })}
+      loaded={rows.length}
+      keepOffer={mayOfferMatching({
+        grouped: entries !== null,
+        hasNext: props.hasNext,
+        pages: props.pages,
       })}
       onSelectMatching={selection.selectMatching}
       onClear={handle.api.clearSelection}

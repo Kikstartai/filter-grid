@@ -42,6 +42,7 @@ import {
   CardActions,
   createCardFeatures,
   PickerCheckBox,
+  PickerSelectAll,
   PickerSelectionBar,
   SelectionCell,
   RowActionsMenu,
@@ -391,7 +392,9 @@ export function CardList(host: CardListProps) {
     order: [...byId.keys()],
     resetKey: props.resetKey,
     selectionKey: props.selectionKey,
+    allMatching: props.allMatching,
     onSelectionChange: props.onSelectionChange,
+    onSelectMatching: props.onSelectMatching,
     onCommand: (id, command, el) =>
       runCardCommand(props, byId.get(id), command, el),
   });
@@ -434,25 +437,33 @@ export function CardList(host: CardListProps) {
   const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
     <LayoutFrame className="fg-list" data-part="list">
-      <SelectionCell part="list-top">
-        <div className="fg-status">
-          <LoadedStatus
-            rows={rows}
-            loading={props.loading}
+      <div className="fg-list-top">
+        <PickerSelectAll picker={picker} />
+        <SelectionCell part="list-top">
+          <div className="fg-status">
+            <LoadedStatus
+              rows={rows}
+              loading={props.loading}
+              pages={props.pages}
+              error={props.error}
+            />
+            <FeedError
+              rows={rows}
+              error={props.error}
+              onRetry={props.onRetry}
+            />
+          </div>
+          <PickerSelectionBar
+            picker={picker}
+            matchingCount={props.matchingCount}
+            hasNext={props.hasNext}
             pages={props.pages}
-            error={props.error}
-          />
-          <FeedError rows={rows} error={props.error} onRetry={props.onRetry} />
-        </div>
-        <PickerSelectionBar
-          picker={picker}
-          matchingCount={props.matchingCount}
-          hasNext={props.hasNext}
-          part="list-selection"
-        >
-          {props.selectionActions}
-        </PickerSelectionBar>
-      </SelectionCell>
+            part="list-selection"
+          >
+            {props.selectionActions}
+          </PickerSelectionBar>
+        </SelectionCell>
+      </div>
       <div
         className="fg-list-scroller"
         data-part="list-scroller"

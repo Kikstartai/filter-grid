@@ -1073,9 +1073,28 @@
   display: none;
 }
 
+/* The box keeps to the bar's first row of controls, so a bar that wraps never moves it. */
+:where(.fg-list-top) {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--ui-spacing) * 3);
+}
+
+:where(.fg-list-top) > :where(.fg-selection-cell) {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+}
+
+:where(.fg-select-all) {
+  display: inline-flex;
+  align-items: center;
+  block-size: calc(var(--ui-spacing) * 8);
+}
+
 :where(.fg-selection-cell) {
   display: grid;
   align-items: center;
+  container: fg-selection-cell / inline-size;
 }
 
 :where(.fg-selection-cell) > :where(*) {
@@ -1097,6 +1116,60 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--ui-spacing) * 2);
+}
+
+:where(.fg-selection-offer) {
+  display: contents;
+}
+
+:where(.fg-selection-place) {
+  display: none;
+}
+
+/* A bar too narrow for one line keeps the same lines whatever is selected: the buttons and the widest count, then the offer or the sentence that replaces it. */
+@container fg-selection-cell (max-inline-size: 44rem) {
+  :where(.fg-selection) {
+    column-gap: var(--ui-spacing);
+  }
+
+  :where(.fg-selection-count) {
+    display: grid;
+    order: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.fg-selection-count[data-widest])::after {
+    content: attr(data-widest);
+    block-size: 0;
+    visibility: hidden;
+  }
+
+  :where(.fg-selection-offer) {
+    display: grid;
+    order: 2;
+    flex: 1 1 100%;
+    justify-items: start;
+  }
+
+  :where(.fg-selection-offer:empty),
+  :where(.fg-selection-count[data-matching]) + :where(.fg-selection-offer) {
+    display: none;
+  }
+
+  :where(.fg-selection-count[data-matching]) {
+    flex: 1 1 100%;
+    align-content: center;
+    min-block-size: calc(var(--ui-spacing) * 8);
+  }
+
+  :where(.fg-selection-offer) > :where(*) {
+    grid-area: 1 / 1;
+  }
+
+  :where(.fg-selection-place) {
+    display: inline-flex;
+    visibility: hidden;
+  }
 }
 
 :where(.fg-badge) {

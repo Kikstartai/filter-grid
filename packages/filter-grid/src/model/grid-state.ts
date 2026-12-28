@@ -214,6 +214,7 @@ export function normalizeGridState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   stored: unknown,
+  defaultViewType = capabilities.viewTypes[0],
 ): GridState | null {
   if (!isRecord(stored)) {
     return null;
@@ -232,7 +233,7 @@ export function normalizeGridState(
         def,
         capabilities,
         given as Partial<GridQuery>,
-        capabilities.viewTypes[0],
+        defaultViewType,
       ),
     );
     return {

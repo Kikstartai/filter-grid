@@ -168,7 +168,12 @@ function createStorage(
   storage: GridStorage | undefined,
   state: GridStoreState,
 ): StorageSync {
-  const { columns, sidebar, rowPanel, views } = state;
+  const { columns, sidebar, rowPanel, views, query } = state;
+  // A stored view may filter on what this source cannot, and is offered as it is; it opens only a view type the grid has.
+  const capabilities = {
+    ...listUserCapabilities(def),
+    viewTypes: query.capabilities.viewTypes,
+  };
   return createStorageSync(
     storage ?? createLocalGridStorage(def),
     { columns, sidebar, rowPanel, views },
@@ -177,7 +182,7 @@ function createStorage(
       return {
         layout: normalizeGridLayout(def.fields, value.layout),
         views: normalizeSavedViews(value.views, (saved) =>
-          normalizeGridState(def, listUserCapabilities(def), saved),
+          normalizeGridState(def, capabilities, saved, query.defaultViewType),
         ),
       };
     },

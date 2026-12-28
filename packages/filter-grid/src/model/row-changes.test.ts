@@ -195,11 +195,29 @@ for (const [path, holdsAllRows] of [
       actions.patchRows([]);
       await flush();
       expect(stores.selection.get().ids).toEqual(["elsewhere"]);
+      actions.refresh();
+      await flush();
+      expect(stores.selection.get().ids).toEqual(["elsewhere"]);
     });
 
-    test("removing a row while everything matching is selected clears the selection", async () => {
+    test("a patch that takes a selected row out of the query clears it, held here or not", async () => {
+      const { actions, stores } = await mount(holdsAllRows);
+      stores.query.dispatch(OPEN);
+      await flush();
+      pick(stores.selection, "elsewhere");
+      const row = { id: "elsewhere", name: "z", status: "open", points: 1 };
+      actions.patchRows([row]);
+      expect(stores.selection.get().ids).toEqual(["elsewhere"]);
+      actions.patchRows([{ ...row, status: "done" }]);
+      expect(stores.selection.get().ids).toEqual([]);
+    });
+
+    test("while everything matching is selected, removing a held row clears the selection and one never read does not", async () => {
       const { actions, stores } = await mount(holdsAllRows);
       stores.selection.selectMatching();
+      actions.removeRows(["elsewhere"]);
+      await flush();
+      expect(stores.selection.get().allMatching).toBe(true);
       actions.removeRows(["b"]);
       await flush();
       expect(stores.selection.get().allMatching).toBe(false);

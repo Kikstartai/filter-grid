@@ -8,7 +8,7 @@ import { validateGridDef } from "./grid-def-validate.ts";
 import type { BaseGridDef } from "./grid-def.ts";
 import { normalizeGridState, readGridQuery } from "./grid-state.ts";
 import { createGridStores } from "./grid-stores.ts";
-import { NO_STORAGE } from "./grid-storage.ts";
+import { NO_STORAGE, type StoredGrid } from "./grid-storage.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { readUrlState } from "./url-state.ts";
 import { VIEW_TYPES, type GridViewType } from "./view-types.ts";
@@ -92,6 +92,33 @@ describe("a view type the grid does not offer", () => {
       "cards",
     );
     expect("viewType" in readGridQuery(def, "view-type=board")).toBe(false);
+  });
+
+  test("in a stored view opens the provider's default, as an address does", async () => {
+    const { storage, state } = createGridStores(
+      offer("table", "cards", "board"),
+      { getRows },
+      {
+        timeZone: "UTC",
+        defaultViewType: "cards",
+        storage: {
+          ...NO_STORAGE,
+          load: () =>
+            ({
+              views: [
+                {
+                  id: "lanes",
+                  name: "Lanes",
+                  state: { query: { viewType: "board" } },
+                },
+              ],
+            }) as unknown as StoredGrid,
+        },
+      },
+    );
+    await storage.ready();
+    const [view] = state.views.getState().views;
+    expect(view.state.query.viewType).toBe("cards");
   });
 });
 

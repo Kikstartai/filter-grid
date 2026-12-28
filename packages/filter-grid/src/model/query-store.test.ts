@@ -212,6 +212,23 @@ describe("the store and browser history", () => {
     ]);
   });
 
+  test("the same filters in another order are the query it already holds", () => {
+    const store = createQueryStore(TEST_DEF, MEMORY, {
+      ...defaultQuery(TEST_DEF),
+      filters: [
+        { field: "status", op: "in", values: ["open"] },
+        { field: "region", op: "in", values: ["north"] },
+      ],
+    });
+    const before = store.getQuery();
+    store.replace(
+      { ...before, filters: [...before.filters].reverse() },
+      "cards",
+    );
+    expect(store.getQuery()).toBe(before);
+    expect(store.getViewType()).toBe("cards");
+  });
+
   test("a query from outside that nothing answers becomes the default", () => {
     const store = createQueryStore(TEST_DEF, SERVER, BASE);
     store.replace({

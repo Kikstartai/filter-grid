@@ -31,11 +31,12 @@ export function createRowChangeActions(
   let deferred = false;
 
   const reload = () => {
+    const selected = listHeldSelected();
     rows.reload();
     board.get()?.reload();
     groups.get()?.reload();
     reloadSummaries(stores);
-    void rows.settled().then(clearUnread);
+    void rows.settled().then(() => clearUnread(selected));
   };
 
   // A change during Edit mode would read rows away from under drafts, or strand a removed row's drafts, so it waits and refreshes once Edit mode ends.
@@ -56,6 +57,9 @@ export function createRowChangeActions(
   const listHeld = () =>
     rows.getState().rows.map((row) => readRowKey(def, row));
 
+  // Another view may have ticked rows these never held, so only the ones held here can be dropped here.
+  const listHeldSelected = () => listHeld().filter(selection.isSelected);
+
   const clearUnheld = (selected: string[]) => {
     const held = new Set(listHeld());
     if (selected.some((id) => !held.has(id))) {
@@ -64,9 +68,15 @@ export function createRowChangeActions(
   };
 
   // A refresh reads the first page again, so a row ticked on a later one is no longer held. Everything matching stays the query it is, and the view ticks its rows again.
-  const clearUnread = () => {
+  const clearUnread = (selected: string[]) => {
     if (!board.get() && !groups.get() && !selection.get().allMatching) {
-      clearUnheld(selection.get().ids);
+      clearUnheld(selected);
+    }
+  };
+
+  const clearPicked = (keys: string[]) => {
+    if (selection.get().ids.some((id) => keys.includes(id))) {
+      selection.clear();
     }
   };
 
@@ -76,7 +86,7 @@ export function createRowChangeActions(
       reload();
       return;
     }
-    const selected = listHeld().filter(selection.isSelected);
+    const selected = listHeldSelected();
     patch();
     clearUnheld(selected);
     reloadSummaries(stores);
@@ -85,15 +95,17 @@ export function createRowChangeActions(
   return {
     refresh: () => unlessEditing(reload),
     patchRows: (saved) =>
-      unlessEditing(() =>
-        change(() => patchSavedRows(def, source, rows, saved)),
-      ),
+      unlessEditing(() => {
+        change(() => patchSavedRows(def, source, rows, saved));
+        const left = saved.filter(
+          (row) => !source.matchesRow(query.getQuery(), row),
+        );
+        clearPicked(left.map((row) => readRowKey(def, row)));
+      }),
     removeRows: (keys) =>
       unlessEditing(() => {
         change(() => rows.removeRows(keys));
-        if (keys.some(selection.isSelected)) {
-          selection.clear();
-        }
+        clearPicked(keys);
       }),
   };
 }

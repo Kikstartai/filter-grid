@@ -1,5 +1,5 @@
 import type { BaseGridDef } from "./grid-def.ts";
-import type { QueryState } from "./query-state.ts";
+import type { Filter, QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import {
   applyAction,
@@ -107,17 +107,22 @@ function keepQuery(query: QueryState): QueryState {
   return query;
 }
 
+// An address lists the filters in the def's order and the store in the order they were added, and both ask for the same rows.
+function sameFilterSet(a: Filter[], b: Filter[]): boolean {
+  const list = (filters: Filter[]) =>
+    filters.map((filter) => JSON.stringify(filter)).sort();
+  return sameJson(list(a), list(b));
+}
+
 function reuseQuery(current: QueryState, next: QueryState): QueryState {
-  if (sameJson(current, next)) {
-    return current;
-  }
-  return {
+  const reused = {
     ...next,
-    filters: sameJson(current.filters, next.filters)
+    filters: sameFilterSet(current.filters, next.filters)
       ? current.filters
       : next.filters,
     sort: sameJson(current.sort, next.sort) ? current.sort : next.sort,
   };
+  return sameJson(current, reused) ? current : reused;
 }
 
 export function createQueryStore(

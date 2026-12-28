@@ -10,7 +10,7 @@ What filter-grid is for, and what it leaves out. How it looks and behaves is in 
 
 ## Principles
 
-1. **Composition from the ground up.** Instead of a data grid library beside a list library, the table, list and board are three compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every view type is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
+1. **Composition from the ground up.** Instead of a data grid library beside a list library, the table, list, cards and board are compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every view type is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
 2. **Agent-friendly by design.** Field, filter and sort defs are plain data an agent can generate; a refusal from the application is a code with params, shown to the user as a message.
 
 ## Quality bar

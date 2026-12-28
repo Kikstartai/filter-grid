@@ -1,6 +1,6 @@
 # filter-grid
 
-A composable data grid with filters, in three view types (table, list and board), built on [UI SDK](https://ui-sdk.dev). The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
+A composable data grid with filters, in four view types (table, list, cards and board), built on [UI SDK](https://ui-sdk.dev). The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
 
 Live demo: https://query-grid.vercel.app
 
@@ -45,7 +45,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 **Components**
 
-- **View types (table, list, board).** The same query shows as a table, a list or a board.
+- **View types (table, list, cards, board).** The same query shows as a table, one line per row, cards or a board; the def lists the ones a grid offers, and a selection stays through a switch.
 - **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
   - **Pill bar.** Each filter is a pill that opens its control in a popover; Add filter lists the rest.
   - **Sidebar.** The filters stay open in a side panel for browsing, a drawer on a phone.

@@ -169,6 +169,22 @@ for (const [path, holdsAllRows] of [
       expect(calls).toEqual(refreshed);
     });
 
+    test("refresh clears a selection holding a row it no longer reads, and keeps one it does and everything matching", async () => {
+      const { memory, actions, stores } = await mount(holdsAllRows);
+      stores.selection.change(["a", "b"], 4);
+      actions.refresh();
+      await flush();
+      expect(stores.selection.get().ids).toEqual(["a", "b"]);
+      await memory.deleteRows(["b"]);
+      actions.refresh();
+      await flush();
+      expect(stores.selection.get().ids).toEqual([]);
+      stores.selection.selectMatching(["a", "b", "c", "d"]);
+      actions.refresh();
+      await flush();
+      expect(stores.selection.get().allMatching).toBe(true);
+    });
+
     test("patchRows replaces the held rows in place by key and reads only the summaries", async () => {
       const { memory, calls, actions, stores } = await mount(holdsAllRows);
       const saved = await memory.writeRows([

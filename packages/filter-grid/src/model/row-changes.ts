@@ -35,6 +35,7 @@ export function createRowChangeActions(
     board.get()?.reload();
     groups.get()?.reload();
     reloadSummaries(stores);
+    void rows.settled().then(clearUnread);
   };
 
   // A change during Edit mode would read rows away from under drafts, or strand a removed row's drafts, so it waits and refreshes once Edit mode ends.
@@ -62,6 +63,13 @@ export function createRowChangeActions(
     );
     if (ids.some((id) => !held.has(id))) {
       selection.clear();
+    }
+  };
+
+  // A refresh reads the first page again, so a row ticked on a later one is no longer held. Everything matching stays the query it is, and the view ticks its rows again.
+  const clearUnread = () => {
+    if (!board.get() && !groups.get() && !selection.get().allMatching) {
+      clearUnheld();
     }
   };
 

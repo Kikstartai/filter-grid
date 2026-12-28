@@ -895,7 +895,9 @@ pre {
   text-transform: uppercase;
 }
 
+/* Its line is kept while it is empty, so a note never moves the rows. */
 .grid-note {
+  min-block-size: 1lh;
   min-inline-size: 0;
   overflow: hidden;
   color: var(--muted-foreground);

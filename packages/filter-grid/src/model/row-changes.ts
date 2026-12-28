@@ -96,7 +96,8 @@ export function createRowChangeActions(
   return {
     refresh: () => unlessEditing(reload),
     patchRows: (saved) => {
-      const held = new Set(listHeld());
+      // A flat view drops its own rows through the patch; a board and groups only read theirs again.
+      const held = new Set(board.get() || groups.get() ? [] : listHeld());
       const left = saved
         .filter((row) => !source.matchesRow(query.getQuery(), row))
         .map((row) => readRowKey(def, row));

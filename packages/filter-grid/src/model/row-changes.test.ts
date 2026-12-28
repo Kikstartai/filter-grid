@@ -208,7 +208,23 @@ for (const [path, holdsAllRows] of [
       expect(stores.selection.get().ids).toEqual([]);
     });
 
-    test("a patch that takes a selected row out of the query clears it, held here or not", async () => {
+    test("a patch that takes a selected row out of the query clears it in every view", async () => {
+      for (const reader of ["rows", "groups", "board"] as const) {
+        const { actions, stores } = await mount(holdsAllRows, reader);
+        stores.query.dispatch(OPEN);
+        await flush();
+        pick(stores.selection, "a");
+        const row = { id: "a", name: "a", status: "open", points: 1 };
+        actions.patchRows([row]);
+        await flush();
+        expect(stores.selection.get().ids).toEqual(["a"]);
+        actions.patchRows([{ ...row, status: "done" }]);
+        await flush();
+        expect(stores.selection.get().ids).toEqual([]);
+      }
+    });
+
+    test("a patch that takes a row these never held out of the query clears it", async () => {
       const { actions, stores } = await mount(holdsAllRows);
       stores.query.dispatch(OPEN);
       await flush();

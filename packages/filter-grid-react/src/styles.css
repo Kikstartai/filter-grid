@@ -804,7 +804,9 @@
 }
 
 :where(.fg-card-detail) :where(dd) {
+  min-inline-size: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--ui-foreground);
 }
 
@@ -827,17 +829,45 @@
   background: color-mix(in oklab, var(--ui-muted) 50%, var(--ui-background));
 }
 
+/* Square, so ticked neighbours read as one block. */
 :where(.fg-list-slot:has(.fg-row-check[data-checked])) {
+  border-radius: 0;
   background: var(--ui-muted);
 }
 
 :where(.fg-list-row) {
+  position: relative;
   display: flex;
   align-items: center;
   gap: calc(var(--ui-spacing) * 3);
   box-sizing: border-box;
   min-block-size: calc(var(--ui-spacing) * 11);
   padding: calc(var(--ui-spacing) * 2);
+}
+
+/* The title's own link or button covers the row, so a press anywhere on it opens it; the controls lie above. */
+:where(.fg-list-title) :where(.fg-row-open) {
+  position: static;
+}
+
+:where(.fg-list-title) :where(.fg-row-open)::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+:where(.fg-list-row)
+  :where(.fg-row-check, .fg-row-actions, .fg-list-end :is(a, button)) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (pointer: coarse) {
+  :where(.fg-list-row) :where(.fg-row-check)::before {
+    position: absolute;
+    inset: calc((100% - 2.75rem) / 2);
+    content: "";
+  }
 }
 
 :where(.fg-list-icon) {
@@ -1203,6 +1233,11 @@
   text-decoration-color: currentColor;
 }
 
+/* The row's own colour says it is under the pointer. */
+:where(.fg-list-title) :where(.fg-row-open:hover) {
+  text-decoration-color: transparent;
+}
+
 :where(.fg-selection) {
   display: flex;
   flex-wrap: wrap;
@@ -1220,6 +1255,11 @@
   display: flex;
   align-items: flex-start;
   gap: calc(var(--ui-spacing) * 3);
+}
+
+/* As far in as a row's own box, so the boxes stand in one column. */
+:where(.fg-list-top) {
+  padding-inline-start: calc(var(--ui-spacing) * 2);
 }
 
 :where(.fg-cards-top, .fg-list-top) > :where(.fg-selection-cell) {

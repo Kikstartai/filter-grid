@@ -100,7 +100,9 @@ function ReadList() {
       titleField="title"
       endFields={["owner", "due_on"]}
       icon={RowIcon}
-      onRowOpen={() => undefined}
+      onRowOpen={(row) => {
+        window.openedTitle = String(row.title);
+      }}
       rowActions={() => <MenuItem value="rename">Rename</MenuItem>}
     />
   );
@@ -215,6 +217,7 @@ function BulkAction() {
 declare global {
   interface Window {
     titleDraws?: number;
+    openedTitle?: string;
   }
 }
 

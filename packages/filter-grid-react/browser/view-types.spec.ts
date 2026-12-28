@@ -109,6 +109,22 @@ test.describe("the list", () => {
     `);
   });
 
+  test("the select all box stands in one column with the row boxes", async ({
+    page,
+  }) => {
+    await openGrid(page, "/list");
+    const all = await page.locator("[data-select-all]").boundingBox();
+    const one = await checks(page).first().boundingBox();
+    expect(
+      Math.abs(
+        (all?.x ?? 0) +
+          (all?.width ?? 0) / 2 -
+          (one?.x ?? 0) -
+          (one?.width ?? 0) / 2,
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+
   test("the end values line up down the list, and none breaks onto a second line", async ({
     page,
   }) => {
@@ -141,6 +157,23 @@ test.describe("the list", () => {
     expect(await title.boundingBox()).toEqual(before);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toBeHidden();
+  });
+
+  test("a press anywhere on a row opens it, and one on its box or its actions does not", async ({
+    page,
+  }) => {
+    await openGrid(page, "/list");
+    const opened = () => page.evaluate(() => window.openedTitle ?? null);
+    const row = rows(page).nth(1);
+    await row.getByRole("checkbox").click();
+    await actions(row).click();
+    await page.keyboard.press("Escape");
+    expect(await opened()).toBeNull();
+    const box = await row.boundingBox();
+    await row.click({
+      position: { x: (box?.width ?? 0) / 2, y: (box?.height ?? 0) - 3 },
+    });
+    await expect.poll(opened).toBe(await row.getAttribute("aria-label"));
   });
 
   test("Up and Down move, Space ticks and Shift+F10 opens the actions", async ({

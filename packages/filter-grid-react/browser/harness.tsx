@@ -9,7 +9,11 @@ import {
 } from "@kikstart/filter-grid/memory";
 
 import { EditableDataGrid, EditButton } from "../src/edit/index.ts";
-import { FilterGridProvider, useGridViewType } from "../src/index.ts";
+import {
+  FilterGridProvider,
+  useGridViewType,
+  useRowSelection,
+} from "../src/index.ts";
 import {
   CardList,
   CountDisplay,
@@ -29,6 +33,8 @@ import {
   EDITABLE_FIELDS,
   HARNESS_GRID_DEF,
   listHarnessRows,
+  PAGE_SIZE,
+  PAGED_ROW_COUNT,
   TRANSITIONS,
 } from "./fixture.ts";
 
@@ -85,7 +91,7 @@ function ReadDisplay() {
 }
 
 function ReadGrid({ viewType }: ReadGridProps) {
-  const [rows] = useState(listHarnessRows);
+  const [rows] = useState(() => listHarnessRows());
   return (
     <FilterGridProvider
       locale="en-US"
@@ -159,10 +165,84 @@ function EditGrid() {
   );
 }
 
+function BulkAction() {
+  const selection = useRowSelection();
+  const [sent, setSent] = useState("");
+  return (
+    <>
+      <Button
+        data-bulk
+        onClick={() =>
+          setSent(
+            selection.type === "rows"
+              ? `${selection.ids.length} ids`
+              : selection.type,
+          )
+        }
+      >
+        Archive
+      </Button>
+      <output data-bulk-sent={sent} hidden />
+    </>
+  );
+}
+
+function PagedDisplay() {
+  const viewType = useGridViewType();
+  if (viewType === "list") {
+    return (
+      <CardList
+        titleField="title"
+        badgeField="status"
+        selectionActions={<BulkAction />}
+      />
+    );
+  }
+  return (
+    <DataGrid.Root>
+      <DataGrid.Toolbar>
+        <DataGrid.Status />
+        <DataGrid.Selection>
+          <BulkAction />
+        </DataGrid.Selection>
+      </DataGrid.Toolbar>
+      <DataGrid.Body />
+    </DataGrid.Root>
+  );
+}
+
+// Pages from a source, so there are more matching rows than loaded ones.
+function PagedGrid({ viewType }: ReadGridProps) {
+  const [source] = useState(() =>
+    createMemorySource(HARNESS_GRID_DEF, listHarnessRows(PAGED_ROW_COUNT)),
+  );
+  return (
+    <FilterGridProvider
+      locale="en-US"
+      def={HARNESS_GRID_DEF}
+      server={source}
+      pageSize={PAGE_SIZE}
+      defaultViewType={viewType}
+    >
+      <Workspace>
+        <div className="harness-paged">
+          <PagedDisplay />
+        </div>
+      </Workspace>
+    </FilterGridProvider>
+  );
+}
+
 function Harness() {
   const scenario = location.pathname.replace(/^\//, "");
   if (scenario === "edit") {
     return <EditGrid />;
+  }
+  if (scenario === "paged-list") {
+    return <PagedGrid viewType="list" />;
+  }
+  if (scenario === "paged-table") {
+    return <PagedGrid viewType="table" />;
   }
   if (scenario === "list" || scenario === "board") {
     return <ReadGrid viewType={scenario} />;

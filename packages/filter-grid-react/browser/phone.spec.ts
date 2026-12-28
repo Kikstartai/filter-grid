@@ -8,6 +8,7 @@ import {
   test,
   texts,
 } from "./fixtures.ts";
+import { testSelectAll } from "./select-all.ts";
 
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
@@ -93,3 +94,6 @@ test("on a phone Filters opens the drawer, a filter added there narrows the rows
     new Set(["Done"]),
   );
 });
+
+testSelectAll("list");
+testSelectAll("table");

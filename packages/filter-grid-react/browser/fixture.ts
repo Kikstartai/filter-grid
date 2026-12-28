@@ -2,6 +2,9 @@ import type { BaseGridDef, FieldOption, GridRow } from "@kikstart/filter-grid";
 
 export const ROW_COUNT = 40;
 
+export const PAGE_SIZE = 200;
+export const PAGED_ROW_COUNT = 300;
+
 export const STATUSES: FieldOption[] = [
   { value: "todo", label: "To do" },
   { value: "doing", label: "Doing" },
@@ -69,8 +72,8 @@ export const HARNESS_GRID_DEF: BaseGridDef = {
   ],
 };
 
-export function listHarnessRows(): GridRow[] {
-  return Array.from({ length: ROW_COUNT }, (_, index) => ({
+export function listHarnessRows(count = ROW_COUNT): GridRow[] {
+  return Array.from({ length: count }, (_, index) => ({
     id: `00000000-0000-7000-8000-${String(index + 1).padStart(12, "0")}`,
     number: index + 1,
     title: `${SUBJECTS[index % SUBJECTS.length]} ${index + 1}`,
@@ -79,6 +82,6 @@ export function listHarnessRows(): GridRow[] {
     owner: OWNERS[index % OWNERS.length],
     points: ((index * 7) % 13) + 1,
     due_on: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10),
-    rank: ROW_COUNT - index,
+    rank: count - index,
   }));
 }

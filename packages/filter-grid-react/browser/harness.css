@@ -33,3 +33,10 @@ body {
   min-block-size: 0;
   gap: 0.5rem;
 }
+
+/* A height of its own, so the rows scroll and the next page waits for the scroll. */
+.harness-paged {
+  display: flex;
+  flex-direction: column;
+  block-size: 60dvh;
+}

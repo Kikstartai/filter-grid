@@ -88,6 +88,13 @@ function ListRow({
   icon: Icon,
   features,
 }: ListRowProps) {
+  const format = useFormat();
+  const view = useValueFormat();
+  const { title } = content;
+  // A blank title would leave nothing to press, so the row's name stands in for it.
+  const blank =
+    !cells[title.key] &&
+    !formatCell(format, title, getFieldValue(title, row), view);
   return (
     <div className="fg-list-row">
       <RowCheck id={id} readOrder={features.readOrder} />
@@ -99,7 +106,11 @@ function ListRow({
       <div className="fg-list-text">
         <div className="fg-list-title">
           <CardTitle id={id} row={row} features={features}>
-            <CardValue field={content.title} row={row} cells={cells} />
+            {blank ? (
+              <bdi>{features.labelOf(row)}</bdi>
+            ) : (
+              <CardValue field={title} row={row} cells={cells} />
+            )}
           </CardTitle>
         </div>
         <ListEnd row={row} fields={content.details} cells={cells} />

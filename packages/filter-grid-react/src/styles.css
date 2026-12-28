@@ -808,6 +808,12 @@
   color: var(--ui-foreground);
 }
 
+[data-view-type][aria-disabled="true"] {
+  color: var(--ui-muted-foreground);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 :where(.fg-list-scroller) {
   container: fg-list / inline-size;
 }
@@ -864,6 +870,7 @@
   margin: 0;
   color: var(--ui-muted-foreground);
   font-size: calc(var(--ui-font-size) - 0.125rem);
+  font-variant-numeric: tabular-nums;
 }
 
 :where(.fg-list-value) {
@@ -995,16 +1002,9 @@
   opacity: 0.4;
 }
 
-:where(.fg-board-card-title, .fg-board-card-detail) {
-  overflow-wrap: break-word;
-}
-
 :where(.fg-board-card-title) {
+  overflow-wrap: break-word;
   font-size: var(--ui-font-size);
-}
-
-:where(.fg-board-card-detail) {
-  color: var(--ui-muted-foreground);
 }
 
 :where(.fg-export) {
@@ -1186,6 +1186,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
+  white-space: inherit;
   text-decoration: underline;
   text-decoration-color: var(--ui-border);
   text-underline-offset: 3px;

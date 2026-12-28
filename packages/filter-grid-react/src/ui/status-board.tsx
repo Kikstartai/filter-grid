@@ -40,6 +40,7 @@ import {
   type BoardSource,
 } from "@kikstart/filter-grid/ui";
 import {
+  CardDetails,
   CardTitle,
   CardValue,
   CustomCardFrame,
@@ -141,11 +142,7 @@ function DefaultBoardCardBody({
         </div>
         <CardActions id={id} row={row} features={features} />
       </div>
-      {details.map((field) => (
-        <div key={field.key} className="fg-board-card-detail">
-          <CardValue field={field} row={row} cells={cells} />
-        </div>
-      ))}
+      <CardDetails row={row} fields={details} cells={cells} />
     </>
   );
 }
@@ -433,7 +430,14 @@ export function BoardColumns(props: BoardColumnsProps) {
   const help = props.reorderable
     ? format("board-reorder-help")
     : format("board-help");
-  const features = createCardFeatures(props, title, readOrder, menu, view);
+  const features = createCardFeatures(
+    props.keyField ?? "id",
+    props,
+    title,
+    readOrder,
+    menu,
+    view,
+  );
   return (
     <div className="fg-board" data-part="board" style={FILL_COLUMN_STYLE}>
       <SelectionCell part="board-top">

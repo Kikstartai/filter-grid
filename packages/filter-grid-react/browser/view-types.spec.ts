@@ -100,7 +100,7 @@ test.describe("the list", () => {
     await expect(row).toMatchAriaSnapshot(`
       - article "Apple 1":
         - checkbox "Select row"
-        - text: Apple 1
+        - button "Apple 1"
         - term: "Owner:"
         - definition: Ayanda
         - term: "Due:"
@@ -150,6 +150,8 @@ test.describe("the list", () => {
     await rows(page).first().focus();
     await page.keyboard.press("ArrowDown");
     await expect(rows(page).nth(1)).toBeFocused();
+    expect(await opacity(actions(rows(page).nth(1)))).toBe("1");
+    expect(await opacity(actions(rows(page).first()))).toBe("0");
     await page.keyboard.press("Space");
     await expect(checks(page).nth(1)).toBeChecked();
     await page.keyboard.press("ArrowUp");
@@ -173,13 +175,35 @@ test.describe("the list", () => {
       (title?.y ?? 0) + (title?.height ?? 0),
     );
     expect(end?.x).toBeCloseTo(title?.x ?? 0, 0);
-    const cut = await page
-      .locator(".fg-list-title")
-      .evaluateAll((els) =>
-        els.some((el) => el.scrollWidth > el.clientWidth + 1),
-      );
-    expect(cut).toBe(false);
   });
+
+  for (const width of [375, 1280]) {
+    test(`a title too long for its line wraps at ${width}px and pushes the next row down`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 812 });
+      await openGrid(page, "/list");
+      const row = rows(page).first();
+      const title = row.locator(".fg-list-title");
+      const line = (await title.boundingBox())?.height ?? 0;
+      await title.locator("bdi").evaluate((el) => {
+        el.textContent = "A title that goes on and on ".repeat(10);
+      });
+      await expect
+        .poll(async () => (await title.boundingBox())?.height)
+        .toBeGreaterThan(line * 1.8);
+      expect(
+        await title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await expect
+        .poll(async () => {
+          const own = await row.boundingBox();
+          const next = await rows(page).nth(1).boundingBox();
+          return (next?.y ?? 0) - ((own?.y ?? 0) + (own?.height ?? 0));
+        })
+        .toBeGreaterThanOrEqual(-1);
+    });
+  }
 
   test("right to left puts the title at the right and the end values at the left", async ({
     page,

@@ -139,7 +139,7 @@ describe("the board's cards", () => {
     expect(html).toContain('data-column="open"');
   });
 
-  test("without a card the default draws the title and one line per detail field", () => {
+  test("without a card the default draws the title and the details as a card in the list does", () => {
     const html = renderColumns({ onRowOpen: noop });
     expect(html).not.toContain("fg-card-custom");
     expect(html).toContain(
@@ -148,7 +148,7 @@ describe("the board's cards", () => {
     expect(html).toContain('<div class="fg-board-card-title">');
     expect(html).toContain("<bdi>Number</bdi> <bdi>1,000</bdi>");
     expect(html).toContain(
-      '<div class="fg-board-card-detail"><bdi>Name 0</bdi>',
+      '<dl class="fg-card-details"><div class="fg-card-detail"><dt><bdi>Name:</bdi></dt><dd><bdi>Name 0</bdi></dd></div>',
     );
   });
 
@@ -169,7 +169,7 @@ describe("the board's cards", () => {
     expect(html).toContain(
       '<section data-product="row-0"><h4><a class="fg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0"><bdi>1,000</bdi></a></h4>',
     );
-    expect(html).not.toContain("fg-board-card-detail");
+    expect(html).not.toContain("fg-card-detail");
     expect(
       html.match(
         /role="listitem"[^>]*tabindex="0"|tabindex="0"[^>]*role="listitem"/g,

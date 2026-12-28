@@ -220,6 +220,7 @@ export function VirtualList(host: VirtualListProps) {
     return <FeedNotice {...props} />;
   }
   const features = createCardFeatures(
+    resolveKeyField(def),
     props,
     props.title,
     readOrder,

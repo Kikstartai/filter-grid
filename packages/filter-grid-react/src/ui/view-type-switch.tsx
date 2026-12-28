@@ -45,10 +45,11 @@ const LOOKS: Record<GridViewType, ViewTypeLook> = {
 
 interface ViewTypeItemProps {
   viewType: GridViewType;
-  disabled: boolean;
+  locked: boolean;
 }
 
-function ViewTypeItem({ viewType, disabled }: ViewTypeItemProps) {
+// A locked type stays focusable, because a disabled button shows no tooltip and the icon has no other visible name. The query store refuses the switch.
+function ViewTypeItem({ viewType, locked }: ViewTypeItemProps) {
   const format = useFormat();
   const { label, icon: Icon } = LOOKS[viewType];
   const name = format(label);
@@ -60,7 +61,7 @@ function ViewTypeItem({ viewType, disabled }: ViewTypeItemProps) {
             value={viewType}
             aria-label={name}
             data-view-type={viewType}
-            disabled={disabled}
+            aria-disabled={locked || undefined}
           />
         }
       >
@@ -117,7 +118,7 @@ export function ViewTypeSwitch({ onViewTypeChange }: ViewTypeSwitchProps) {
         <ViewTypeItem
           key={viewType}
           viewType={viewType}
-          disabled={reason !== null && viewType !== value}
+          locked={reason !== null && viewType !== value}
         />
       ))}
     </SegmentedControl>

@@ -148,7 +148,9 @@ export interface CardFeatures extends Pick<
   labelOf: (row: GridRow) => string;
 }
 
+// A row whose title is blank goes by its key, so it always has a name.
 export function createCardFeatures(
+  keyField: string,
   props: RowFeatureProps,
   title: BaseFieldDef,
   readOrder: ReadOrder,
@@ -160,7 +162,8 @@ export function createCardFeatures(
     menu,
     labelOf: (row) =>
       props.rowLabel?.(row) ??
-      formatValue(title, getFieldValue(title, row), view),
+      (formatValue(title, getFieldValue(title, row), view) ||
+        String(row[keyField])),
     onRowOpen: props.onRowOpen,
     rowHref: props.rowHref,
     rowActions: props.rowActions,

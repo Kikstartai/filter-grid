@@ -100,6 +100,7 @@ function ReadList() {
       titleField="title"
       endFields={["owner", "due_on"]}
       icon={RowIcon}
+      onRowOpen={() => undefined}
       rowActions={() => <MenuItem value="rename">Rename</MenuItem>}
     />
   );

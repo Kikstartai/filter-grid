@@ -3,7 +3,12 @@ import { describe, expect, test } from "bun:test";
 import type { GridRow } from "@kikstart/filter-grid";
 
 import { GridView, type GridViewProps } from "./grid-view.tsx";
-import { renderLoaded } from "./grid.fixture.tsx";
+import { TEST_GRID_DEF } from "./fields.fixture.ts";
+import {
+  createMemoryDataSource,
+  renderGrid,
+  renderLoaded,
+} from "./grid.fixture.tsx";
 import { RowList, type RowListProps } from "./row-list.tsx";
 
 function renderAt(viewType: string, views: GridViewProps = {}) {
@@ -61,6 +66,32 @@ describe("the list", () => {
     expect(html).toContain(
       '<span class="fg-list-icon" aria-hidden="true"><i>north</i></span>',
     );
+  });
+
+  test("a row with a blank title is named by its key, and opens by it", async () => {
+    const rows = [{ id: "row-0", number: 1, name: null, region: "north" }];
+    const html = await renderLoaded(
+      <RowList titleField="name" onRowOpen={() => undefined} />,
+      { rows },
+    );
+    expect(html).toMatch(/data-row-open="row-0"[^>]*><bdi>row-0<\/bdi>/);
+    expect(html).toContain('aria-label="row-0"');
+  });
+
+  test("it says when it is loading, empty or has failed", async () => {
+    const states = [
+      renderGrid(<RowList />),
+      await renderLoaded(<RowList />, { rows: [] }),
+      await renderLoaded(<RowList />, {
+        source: {
+          ...createMemoryDataSource(TEST_GRID_DEF, []),
+          listRows: () => Promise.reject(new Error("down")),
+        },
+      }),
+    ];
+    expect(states[0]).toContain('data-feed-state="loading"');
+    expect(states[1]).toContain("No rows match.");
+    expect(states[2]).toContain('data-feed-state="error"');
   });
 
   test("links and actions stay out of the tab order, as on a card", async () => {

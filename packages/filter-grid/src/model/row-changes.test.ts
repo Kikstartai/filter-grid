@@ -200,6 +200,14 @@ for (const [path, holdsAllRows] of [
       expect(stores.selection.get().ids).toEqual(["elsewhere"]);
     });
 
+    test("a row another view selected is cleared when it is removed during Edit mode", async () => {
+      const { actions, stores } = await mount(holdsAllRows);
+      pick(stores.selection, "elsewhere");
+      stores.query.setEdit(true);
+      actions.removeRows(["elsewhere"]);
+      expect(stores.selection.get().ids).toEqual([]);
+    });
+
     test("a patch that takes a selected row out of the query clears it, held here or not", async () => {
       const { actions, stores } = await mount(holdsAllRows);
       stores.query.dispatch(OPEN);

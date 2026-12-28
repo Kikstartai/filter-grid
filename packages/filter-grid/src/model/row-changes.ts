@@ -74,6 +74,7 @@ export function createRowChangeActions(
     }
   };
 
+  // Only another view may have ticked these, so no reload of the rows here would find them gone: they go at once, in Edit mode too.
   const clearPicked = (keys: string[]) => {
     if (selection.get().ids.some((id) => keys.includes(id))) {
       selection.clear();
@@ -94,18 +95,19 @@ export function createRowChangeActions(
 
   return {
     refresh: () => unlessEditing(reload),
-    patchRows: (saved) =>
-      unlessEditing(() => {
-        change(() => patchSavedRows(def, source, rows, saved));
-        const left = saved.filter(
-          (row) => !source.matchesRow(query.getQuery(), row),
-        );
-        clearPicked(left.map((row) => readRowKey(def, row)));
-      }),
-    removeRows: (keys) =>
-      unlessEditing(() => {
-        change(() => rows.removeRows(keys));
-        clearPicked(keys);
-      }),
+    patchRows: (saved) => {
+      const held = new Set(listHeld());
+      const left = saved
+        .filter((row) => !source.matchesRow(query.getQuery(), row))
+        .map((row) => readRowKey(def, row));
+      clearPicked(left.filter((key) => !held.has(key)));
+      unlessEditing(() =>
+        change(() => patchSavedRows(def, source, rows, saved)),
+      );
+    },
+    removeRows: (keys) => {
+      clearPicked(keys);
+      unlessEditing(() => change(() => rows.removeRows(keys)));
+    },
   };
 }

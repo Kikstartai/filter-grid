@@ -205,7 +205,7 @@ for (const viewport of SIZES) {
     }) => {
       await page.addInitScript(watchLayout);
       await pickTable(page);
-      // On a phone the orders page switches to its card list once it knows the width, which this check does not cover.
+      // On a phone the orders page switches to its cards once it knows the width, which this check does not cover.
       const paths = viewport.width < 768 ? ["/memory"] : ["/memory", "/orders"];
       for (const path of paths) {
         await openGrid(page, path);

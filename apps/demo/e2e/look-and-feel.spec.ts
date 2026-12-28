@@ -225,7 +225,7 @@ test.describe("the Group button", () => {
     await expect(page).toHaveURL(
       /group=status_code%2Cregion|group=status_code,region/,
     );
-    await page.getByRole("radio", { name: "List" }).click();
+    await page.getByRole("radio", { name: "Cards" }).click();
     await expect(groupButton(page)).toHaveCount(0);
     await page.getByRole("radio", { name: "Board" }).click();
     await expect(groupButton(page)).toHaveCount(0);

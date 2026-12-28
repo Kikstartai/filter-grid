@@ -14,12 +14,14 @@ test("the table view type has no serious accessibility violations", async ({
   await expectAccessible(page);
 });
 
-test("the list view type has no serious accessibility violations", async ({
-  page,
-}) => {
-  await openGrid(page, "/orders?view-type=list");
-  await expectAccessible(page);
-});
+for (const viewType of ["list", "cards"]) {
+  test(`the ${viewType} view type has no serious accessibility violations`, async ({
+    page,
+  }) => {
+    await openGrid(page, `/orders?view-type=${viewType}`);
+    await expectAccessible(page);
+  });
+}
 
 test("the board view type has no serious accessibility violations", async ({
   page,
@@ -32,7 +34,7 @@ test("the board view type has no serious accessibility violations", async ({
 test("an open field filter menu has no serious accessibility violations", async ({
   page,
 }) => {
-  await openGrid(page, "/orders?view-type=list");
+  await openGrid(page, "/orders?view-type=cards");
   await openFilter(page, "status_code");
   await expect(page.locator("[data-option=paid]")).toBeVisible();
   await expectAccessible(page);

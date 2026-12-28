@@ -137,8 +137,8 @@ test.describe("the editable row panel on /editing", () => {
     page,
   }) => {
     await openGrid(page, "/editing");
-    await page.getByRole("radio", { name: "List" }).click();
-    await expect(page).toHaveURL(/view-type=list/);
+    await page.getByRole("radio", { name: "Cards" }).click();
+    await expect(page).toHaveURL(/view-type=cards/);
     await page.locator("[data-row-open]").first().click();
     await expect(panel(page)).toBeVisible();
     await startPanelEdit(page);
@@ -146,7 +146,7 @@ test.describe("the editable row panel on /editing", () => {
     await button(page, "save").click();
     await expect(editor(page, "title")).toHaveCount(0);
     await expect(
-      page.locator(".fg-card-slot[data-open-row]").first(),
+      page.locator(".fg-cards-slot[data-open-row]").first(),
     ).toContainText("From the list");
 
     await page.getByRole("radio", { name: "Table" }).click();

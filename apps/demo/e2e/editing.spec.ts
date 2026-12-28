@@ -146,7 +146,7 @@ test("journey 4: in Edit mode the query controls are unavailable, and Back disca
   const reason = "Leave Edit mode to change this.";
   const addFilter = pills(page).locator("[data-part=add-filter-trigger]");
   await expect(addFilter).toBeDisabled();
-  await expect(page.locator("[data-view-type=list]")).toBeDisabled();
+  await expect(page.locator("[data-view-type=cards]")).toBeDisabled();
   await expect(
     page.locator(`[aria-description="${reason}"]`).first(),
   ).toBeVisible();
@@ -506,8 +506,8 @@ test.describe("keys, mouse and marks in Edit mode", () => {
     await openGrid(page, "/editing?edit=1");
     await expect(editBar(page)).toBeVisible();
     await expect(page.locator("[data-edit-start]")).toHaveCount(0);
-    await page.goto("/editing?view-type=list&edit=1");
-    await expect(page.locator("[data-part=list]")).toBeVisible();
+    await page.goto("/editing?view-type=cards&edit=1");
+    await expect(page.locator("[data-part=cards]")).toBeVisible();
     await expect(editBar(page)).toHaveCount(0);
     await expect(page.locator("[data-edit-start]")).toHaveCount(0);
   });

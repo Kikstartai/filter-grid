@@ -25,7 +25,7 @@ async function recordFirstFrame(page: Page) {
 
 for (const size of [
   { name: "desktop", width: 1280, height: 800, landing: "Table" },
-  { name: "phone", width: 375, height: 812, landing: "List" },
+  { name: "phone", width: 375, height: 812, landing: "Cards" },
 ]) {
   test.describe(`view type journeys at ${size.name} width`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
@@ -42,49 +42,49 @@ for (const size of [
       await expect(page).not.toHaveURL(/view-type=/);
     });
 
-    test("journey 2: a list address paints the list first, with List checked", async ({
-      page,
-    }) => {
-      await recordFirstFrame(page);
-      await open(page, "/orders?view-type=list");
-      await expect(page.locator("[data-card]").first()).toBeVisible();
-      await expect(
-        switcher(page).getByRole("radio", { name: "List" }),
-      ).toBeChecked();
-      expect(
-        await page.evaluate(
-          () => (window as unknown as { __seen: { table: boolean } }).__seen,
-        ),
-      ).toEqual({ table: false });
-    });
+    for (const name of ["List", "Cards"]) {
+      test(`journey 2: a ${name} address paints its rows first, with ${name} checked`, async ({
+        page,
+      }) => {
+        await recordFirstFrame(page);
+        await open(page, `/orders?view-type=${name.toLowerCase()}`);
+        await expect(page.locator("[data-card]").first()).toBeVisible();
+        await expect(switcher(page).getByRole("radio", { name })).toBeChecked();
+        expect(
+          await page.evaluate(
+            () => (window as unknown as { __seen: { table: boolean } }).__seen,
+          ),
+        ).toEqual({ table: false });
+      });
+    }
 
-    test("journey 3: List, Board, then Back twice returns through List to Table", async ({
+    test("journey 3: Cards, Board, then Back twice returns through Cards to Table", async ({
       page,
     }) => {
       await openGrid(page, "/orders?view-type=table");
-      await switcher(page).getByRole("radio", { name: "List" }).click();
-      await expect(page).toHaveURL(/view-type=list/);
+      await switcher(page).getByRole("radio", { name: "Cards" }).click();
+      await expect(page).toHaveURL(/view-type=cards/);
       await switcher(page).getByRole("radio", { name: "Board" }).click();
       await expect(page).toHaveURL(/view-type=board/);
       await page.goBack();
-      await expect(page).toHaveURL(/view-type=list/);
+      await expect(page).toHaveURL(/view-type=cards/);
       await expect(page.locator("[data-card]").first()).toBeVisible();
       await page.goBack();
-      await expect(page).not.toHaveURL(/view-type=(list|board)/);
+      await expect(page).not.toHaveURL(/view-type=(cards|board)/);
       await expect(page.locator("[data-part=grid]")).toBeVisible();
     });
 
-    test("journey 4: an Edit link opens the table with List disabled, and an explicit list keeps the list without Edit mode", async ({
+    test("journey 4: an Edit link opens the table with Cards disabled, and an explicit cards address keeps the cards without Edit mode", async ({
       page,
     }) => {
       await openGrid(page, "/editing?edit=1");
       await expect(page.locator("[data-part=grid]")).toBeVisible();
       await expect(
-        switcher(page).getByRole("radio", { name: "List" }),
+        switcher(page).getByRole("radio", { name: "Cards" }),
       ).toBeDisabled();
-      await openGrid(page, "/editing?view-type=list&edit=1");
+      await openGrid(page, "/editing?view-type=cards&edit=1");
       await expect(
-        switcher(page).getByRole("radio", { name: "List" }),
+        switcher(page).getByRole("radio", { name: "Cards" }),
       ).toBeChecked();
       await expect(page.locator("[data-card]").first()).toBeVisible();
       await expect(page.locator("[data-part=grid]")).toHaveCount(0);
@@ -118,9 +118,9 @@ for (const size of [
       const names = await switcher(page)
         .getByRole("radio")
         .evaluateAll((radios) =>
-          radios.map((radio) => radio.textContent?.trim()),
+          radios.map((radio) => radio.getAttribute("aria-label")),
         );
-      expect(names).toEqual(["Table", "List", "Board"]);
+      expect(names).toEqual(["Table", "List", "Cards", "Board"]);
       for (const radio of await switcher(page).getByRole("radio").all()) {
         const clipped = await radio.evaluate(
           (element) =>

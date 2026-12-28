@@ -17,9 +17,9 @@ import {
 
 import type { Page } from "@playwright/test";
 
-const list = (page: Page) => page.locator("[data-part=list]");
+const cards = (page: Page) => page.locator("[data-part=cards]");
 
-async function openList(page: Page, path: string) {
+async function openCards(page: Page, path: string) {
   await open(page, path);
   await expect(page.locator("[data-card]").first()).toBeVisible();
 }
@@ -32,33 +32,33 @@ async function box(page: Page, selector: string) {
   return found;
 }
 
-test("a phone opens the orders in the card list", async ({ page }) => {
-  await openList(page, "/orders");
-  await expect(page).toHaveURL(/view-type=list/);
-  await expect(list(page)).toBeVisible();
+test("a phone opens the orders as cards", async ({ page }) => {
+  await openCards(page, "/orders");
+  await expect(page).toHaveURL(/view-type=cards/);
+  await expect(cards(page)).toBeVisible();
   await expectNoSidewaysScroll(page);
 });
 
 test("a phone keeps the Table the user picked across a reload", async ({
   page,
 }) => {
-  await openList(page, "/orders");
+  await openCards(page, "/orders");
   await page.getByRole("radio", { name: "Table" }).click();
   await expect(page.locator("[data-part=grid]")).toBeVisible();
   await expect(page).not.toHaveURL(/view-type=/);
   await page.reload();
   await expect(page.locator("[data-part=grid]")).toBeVisible();
-  await expect(list(page)).toHaveCount(0);
-  await expect(page).not.toHaveURL(/view-type=list/);
+  await expect(cards(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/view-type=cards/);
 });
 
-test("a phone with nothing picked still opens the orders in the card list", async ({
+test("a phone with nothing picked still opens the orders as cards", async ({
   page,
 }) => {
   await page.goto("/orders");
   await page.evaluate(() => window.localStorage.clear());
-  await openList(page, "/orders");
-  await expect(page).toHaveURL(/view-type=list/);
+  await openCards(page, "/orders");
+  await expect(page).toHaveURL(/view-type=cards/);
 });
 
 test("a shared link to the Table is not remembered as the user's pick", async ({
@@ -68,18 +68,18 @@ test("a shared link to the Table is not remembered as the user's pick", async ({
   await page.evaluate(() => window.localStorage.clear());
   await open(page, "/orders?view-type=table");
   await expect(page.locator("[data-part=grid]")).toBeVisible();
-  await openList(page, "/orders");
-  await expect(page).toHaveURL(/view-type=list/);
+  await openCards(page, "/orders");
+  await expect(page).toHaveURL(/view-type=cards/);
 });
 
-test("a phone keeps the filters of a shared URL in the card list", async ({
+test("a phone keeps the filters of a shared URL in the cards", async ({
   page,
 }) => {
-  await openList(
+  await openCards(
     page,
     "/orders?f.status_code.in=paid&f.status_code.in=shipped",
   );
-  await expect(page).toHaveURL(/view-type=list/);
+  await expect(page).toHaveURL(/view-type=cards/);
   await expect(page).toHaveURL(
     /f\.status_code\.in=paid&f\.status_code\.in=shipped/,
   );
@@ -101,14 +101,14 @@ test("a view type named in the URL is kept", async ({ page }) => {
 });
 
 test("the results take at least half the screen", async ({ page }) => {
-  await openList(page, "/orders");
+  await openCards(page, "/orders");
   const viewport = page.viewportSize();
-  const results = await box(page, "[data-part=list]");
+  const results = await box(page, "[data-part=cards]");
   expect(results.height).toBeGreaterThanOrEqual((viewport?.height ?? 0) / 2);
 });
 
 test("the bar holds the search on its own row above Sort", async ({ page }) => {
-  await openList(page, "/orders");
+  await openCards(page, "/orders");
   const bar = page.locator("[data-part=filter-bar]");
   const shown = await bar
     .locator(":scope > [data-field]")
@@ -134,7 +134,7 @@ test("at 320px the toolbar search shrinks to the bar, never the desktop's 13rem"
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await openList(page, "/orders");
+  await openCards(page, "/orders");
   const search = await box(page, "[data-part=filter-bar] [data-type=search]");
   const whole = await box(page, "[data-part=filter-bar]");
   expect(search.width).toBeGreaterThanOrEqual(whole.width - 1);
@@ -158,7 +158,7 @@ test("the pills keep every filter on one scrolling row", async ({ page }) => {
 });
 
 test("the pills stay on one row", async ({ page }) => {
-  await openList(page, "/orders?f.region.in=gauteng&f.channel.in=web");
+  await openCards(page, "/orders?f.region.in=gauteng&f.channel.in=web");
   const row = await box(page, "[data-part=filter-pills]");
   expect(row.height).toBeLessThan(48);
   await expectNoSidewaysScroll(page);
@@ -207,7 +207,7 @@ for (const path of ["/orders", "/localized/af"]) {
 test("journey 6: a pill's filter fits the screen and applies, and the pill shows unclipped", async ({
   page,
 }) => {
-  await openList(page, "/orders");
+  await openCards(page, "/orders");
   const viewport = page.viewportSize()?.width ?? 0;
   const panel = await openFilter(page, "status_code");
   const shown = await box(page, "[data-part=pill-filter]");
@@ -321,7 +321,7 @@ async function tabTo(page: Page, selector: string) {
 test("journey 6: by keyboard on a phone, Views opens and Large orders applies with its label whole", async ({
   page,
 }) => {
-  await openList(page, "/orders");
+  await openCards(page, "/orders");
   const trigger = page.locator("[data-part=saved-views-trigger]");
   await tabTo(page, "[data-part=saved-views-trigger]");
   await page.keyboard.press("Enter");
@@ -384,16 +384,16 @@ test("journey 6 of the composition: on /storefront, Filters opens the drawer wit
   await expect(drawer).toHaveCount(0);
 });
 
-test("journey 4: on a phone, the list's select all box moves nothing and overlaps nothing", async ({
+test("journey 4: on a phone, the cards' select all box moves nothing and overlaps nothing", async ({
   page,
 }) => {
-  await openList(page, "/orders?f.region.in=gauteng");
+  await openCards(page, "/orders?f.region.in=gauteng");
   const places = () =>
     page.evaluate(() =>
       [
         "[data-select-all]",
-        "[data-part=list-top]",
-        "[data-part=list-scroller]",
+        "[data-part=cards-top]",
+        "[data-part=cards-scroller]",
         "[data-select-row]",
       ].map((selector) => {
         const rect = document.querySelector(selector)?.getBoundingClientRect();
@@ -404,7 +404,7 @@ test("journey 4: on a phone, the list's select all box moves nothing and overlap
   const selectAll = page.getByRole("checkbox", {
     name: "Select all loaded rows",
   });
-  const bar = page.locator("[data-part=list-selection]");
+  const bar = page.locator("[data-part=cards-selection]");
   await selectAll.click();
   await expect(bar.getByRole("status")).toHaveText("500 selected");
   await expect(bar.locator("[data-select-matching]")).toBeVisible();
@@ -412,7 +412,7 @@ test("journey 4: on a phone, the list's select all box moves nothing and overlap
   const overlapping = await page.evaluate(() => {
     const shown = [
       ...document.querySelectorAll(
-        ".fg-list-top button, .fg-list-top [role=status], [data-part=list-scroller]",
+        ".fg-cards-top button, .fg-cards-top [role=status], [data-part=cards-scroller]",
       ),
     ].filter((el) => getComputedStyle(el).visibility === "visible");
     const boxes = shown.map((el) => el.getBoundingClientRect());
@@ -432,5 +432,39 @@ test("journey 4: on a phone, the list's select all box moves nothing and overlap
   await expectNoSidewaysScroll(page);
   await bar.locator("[data-select-matching]").click();
   await expect(bar.locator("[data-selection=matching]")).toBeVisible();
+  expect(await places()).toEqual(before);
+});
+
+test("journey 6: a phone opens the orders as cards, and its list shows whole titles with the values beneath", async ({
+  page,
+}) => {
+  await openCards(page, "/orders");
+  await expect(cards(page)).toBeVisible();
+  await page.getByRole("radio", { name: "List" }).tap();
+  const rows = page.locator("[data-part=list] [data-card]");
+  await expect(rows.first()).toBeVisible();
+  const problems = await rows.evaluateAll((els) =>
+    els.flatMap((el) => {
+      const title = el.querySelector(".fg-list-title");
+      const end = el.querySelector(".fg-list-end");
+      if (!title || !end) {
+        return ["a row without a title or end values"];
+      }
+      const cut = title.scrollWidth > title.clientWidth + 1;
+      const beneath =
+        end.getBoundingClientRect().top >=
+        title.getBoundingClientRect().bottom - 0.5;
+      return [cut ? "title cut" : "", beneath ? "" : "values beside"].filter(
+        Boolean,
+      );
+    }),
+  );
+  expect(problems).toEqual([]);
+  await expectNoSidewaysScroll(page);
+  const places = () =>
+    rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  const before = await places();
+  await rows.first().getByRole("checkbox").tap();
+  await expect(page.locator("[data-selection=rows]")).toHaveText("1 selected");
   expect(await places()).toEqual(before);
 });

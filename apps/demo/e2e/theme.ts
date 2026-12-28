@@ -4,6 +4,7 @@ export const THEME_PAGES = [
   "/",
   "/orders",
   "/orders?view-type=list",
+  "/orders?view-type=cards",
   "/orders?view-type=board",
   "/orders?f.assignee.in=_empty&f.assignee.in=glen",
   "/orders?f.status_code.in=cancelled&f.created_at.in_period=last-7-days",
@@ -17,6 +18,7 @@ export const THEME_PAGES = [
   "/restyled",
   "/rtl",
   "/rtl?view-type=list",
+  "/rtl?view-type=cards",
   "/rtl?f.status_code.in=cancelled&f.created_at.in_period=last-7-days",
   "/rtl?f.status_code.in=failed&f.note.contains=gift&match=any",
   "/rtl?group=status_code",
@@ -28,6 +30,7 @@ export const THEME_PAGES = [
   "/parts/total",
   "/parts/grid",
   "/parts/list",
+  "/parts/cards",
   "/parts/board",
   "/nope",
 ];

@@ -92,15 +92,15 @@ test.describe("calculated columns", () => {
     await expectAverages(page);
   });
 
-  test("journey 5: the list view type's row panel shows the same Avg. item as the table", async ({
+  test("journey 5: the cards' row panel shows the same Avg. item as the table", async ({
     page,
   }) => {
     await openGrid(page, "/orders?sort=created_at.desc");
     const order = await textOf(page, 0, "order_number");
     const average = await textOf(page, 0, "average_item");
     expect(average).not.toBe("");
-    await page.locator("[data-view-type=list]").click();
-    await expect(page).toHaveURL(/view-type=list/);
+    await page.locator("[data-view-type=cards]").click();
+    await expect(page).toHaveURL(/view-type=cards/);
     await page.locator("[data-row-open]").first().click();
     const panel = page.locator("[data-part=row-panel]");
     await expect(panel).toBeVisible();

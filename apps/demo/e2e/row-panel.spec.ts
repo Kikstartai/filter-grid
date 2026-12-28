@@ -219,7 +219,7 @@ test.describe("the row panel on /orders", () => {
   test("in the list, Escape from the panel gives focus back to the open card", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?view-type=list");
+    await openGrid(page, "/orders?view-type=cards");
     await page.locator("[data-row-open]").first().click();
     await expect(panel(page)).toBeVisible();
     await page.keyboard.press("F6");

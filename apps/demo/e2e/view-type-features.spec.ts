@@ -23,10 +23,10 @@ async function laneLabels(page: Page, lane: string): Promise<string[]> {
   return cards.slice(0, 3);
 }
 
-async function openList(page: Page) {
-  await open(page, "/memory?view-type=list");
+async function openCards(page: Page) {
+  await open(page, "/memory?view-type=cards");
   await expect(
-    page.locator("[data-part=list] [data-card]").first(),
+    page.locator("[data-part=cards] [data-card]").first(),
   ).toBeVisible();
 }
 
@@ -42,14 +42,14 @@ async function switchViewType(page: Page, viewType: string) {
     .click();
 }
 
-test.describe("row features in the card list", () => {
+test.describe("row features in the cards", () => {
   test("checks select cards, Shift extends, and a bulk action reads the selection", async ({
     page,
   }) => {
-    await openList(page);
-    const bar = page.locator("[data-part=list-selection]");
+    await openCards(page);
+    const bar = page.locator("[data-part=cards-selection]");
     await expect(bar).toBeHidden();
-    const checks = page.locator("[data-part=list] [data-select-row]");
+    const checks = page.locator("[data-part=cards] [data-select-row]");
     await checks.nth(0).click();
     await checks.nth(3).click({ modifiers: ["Shift"] });
     await expect(bar.locator("[data-selection=rows]")).toHaveText("4 selected");
@@ -66,20 +66,20 @@ test.describe("row features in the card list", () => {
   test("a click on the title, Enter on a card and its actions menu open and act on that row", async ({
     page,
   }) => {
-    await openList(page);
-    await page.locator("[data-part=list] [data-row-open]").first().click();
+    await openCards(page);
+    await page.locator("[data-part=cards] [data-row-open]").first().click();
     await expect(note(page)).toHaveText(/^Opened /);
-    const card = page.locator('[data-part=list] article[tabindex="0"]');
+    const card = page.locator('[data-part=cards] article[tabindex="0"]');
     await card.focus();
     await page.keyboard.press("ArrowRight");
-    const second = page.locator("[data-part=list] [data-card]").nth(1);
+    const second = page.locator("[data-part=cards] [data-card]").nth(1);
     await expect(second).toBeFocused();
     const label = await second.getAttribute("aria-label");
     await page.keyboard.press("Enter");
     await expect(note(page)).toHaveText(`Opened ${label}`);
     await page.keyboard.press("Space");
     await expect(
-      page.locator("[data-part=list-selection] [data-selection=rows]"),
+      page.locator("[data-part=cards-selection] [data-selection=rows]"),
     ).toHaveText("1 selected");
     await page.keyboard.press("Shift+F10");
     const menu = page.locator("[data-part=row-actions-menu]");
@@ -87,20 +87,20 @@ test.describe("row features in the card list", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(note(page)).toHaveText(`duplicate: ${label}`);
-    await page.locator("[data-part=list] [data-row-actions]").first().click();
+    await page.locator("[data-part=cards] [data-row-actions]").first().click();
     await menu.getByText("Open").click();
     await expect(note(page)).toHaveText(/^open: /);
   });
 });
 
-test.describe("an application's card in the card list", () => {
+test.describe("an application's card in the cards", () => {
   test("the catalog's own card shows each row, its title links to the row's page, and selection and actions still work", async ({
     page,
   }) => {
     await open(page, "/components");
-    await switchViewType(page, "List");
-    await expect(page).toHaveURL(/view-type=list/);
-    const cards = page.locator("[data-part=list] [data-card]");
+    await switchViewType(page, "Cards");
+    await expect(page).toHaveURL(/view-type=cards/);
+    const cards = page.locator("[data-part=cards] [data-card]");
     const first = cards.first();
     await expect(first.locator("[data-catalog-card]")).toBeVisible();
     await expect(first.locator("[data-catalog-price]")).toHaveText(/^\$/);
@@ -108,7 +108,7 @@ test.describe("an application's card in the card list", () => {
     const label = await first.getAttribute("aria-label");
     await first.locator("[data-select-row]").click();
     await expect(
-      page.locator("[data-part=list-selection] [data-selection=rows]"),
+      page.locator("[data-part=cards-selection] [data-selection=rows]"),
     ).toHaveText("1 selected");
     await first.locator("[data-row-actions]").click();
     await page
@@ -167,7 +167,7 @@ test.describe("row features in the lanes", () => {
     await expect
       .poll(() => laneLabels(page, "todo"))
       .toEqual([second, first, third]);
-    await switchViewType(page, "List");
+    await switchViewType(page, "Cards");
     await switchViewType(page, "Board");
     await expect
       .poll(() => laneLabels(page, "todo"))
@@ -206,7 +206,7 @@ test.describe("row features in the lanes", () => {
     await page.keyboard.press("Space");
     const expected = [doingFirst, moving, doingSecond];
     await expect.poll(() => laneLabels(page, "doing")).toEqual(expected);
-    await switchViewType(page, "List");
+    await switchViewType(page, "Cards");
     await switchViewType(page, "Board");
     await expect.poll(() => laneLabels(page, "doing")).toEqual(expected);
     expect(await laneLabels(page, "todo")).not.toContain(moving);

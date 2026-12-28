@@ -150,13 +150,13 @@ test("URL history", async ({ page }) => {
   await pick(page, "region", "gauteng");
   await page.locator('[data-header-sort="created_at"]').click();
   await expect(page).toHaveURL(/sort=created_at\.asc/);
-  await page.locator("[data-view-type=list]").click();
-  await expect(page).toHaveURL(/view-type=list/);
+  await page.locator("[data-view-type=cards]").click();
+  await expect(page).toHaveURL(/view-type=cards/);
   expect(await page.evaluate(() => history.length)).toBe(start + 4);
 
   await page.goBack();
-  await expect(page).not.toHaveURL(/view-type=list/);
-  await expect(page.locator("[data-part=list]")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/view-type=cards/);
+  await expect(page.locator("[data-part=cards]")).toHaveCount(0);
   await page.goBack();
   await expect(page).not.toHaveURL(/sort=/);
   await page.goBack();

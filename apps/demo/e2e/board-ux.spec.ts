@@ -94,7 +94,7 @@ test("journey 2: a cold list address keeps the Sort button in every frame it sho
     const missing: string[] = [];
     (window as unknown as { sortMissing: string[] }).sortMissing = missing;
     const take = () => {
-      const list = document.querySelector("[data-part=list]");
+      const list = document.querySelector("[data-part=cards]");
       const sort = document.querySelector("[data-part=sort-button]");
       if (
         list &&
@@ -115,7 +115,7 @@ test("journey 2: a cold list address keeps the Sort button in every frame it sho
     };
     requestAnimationFrame(frame);
   });
-  await open(page, "/memory?view-type=list");
+  await open(page, "/memory?view-type=cards");
   await page.reload();
   await expect(sortButton(page)).toBeVisible();
   expect(
@@ -133,7 +133,7 @@ test("journey 2: the static HTML of a board address carries the script that read
   expect(script).toBeGreaterThan(0);
   expect(script).toBeLessThan(html.indexOf('data-part="grid"'));
   expect(html).toContain("&quot;viewTypeName&quot;:&quot;view-type&quot;");
-  expect(html).toContain("&quot;fixedBoardOrder&quot;:true");
+  expect(html).toContain("&quot;unsortedViewTypes&quot;:[&quot;board&quot;]");
   expect(html).toContain("listPendingVariables");
   expect(html).toMatch(/data-pending-layout[^>]*--fg-tasks--pending, none/);
   expect(html).toMatch(/data-part="grid"[^>]*--fg-tasks--frame, flex/);
@@ -161,7 +161,7 @@ test("journey 3: the board in its manual order has no Sort button, and the table
   await expect(sortButton(page)).toBeVisible();
   await page
     .getByRole("radiogroup", { name: "View type" })
-    .getByRole("radio", { name: "List" })
+    .getByRole("radio", { name: "Cards" })
     .click();
   await expect(sortButton(page)).toBeVisible();
 });

@@ -8,14 +8,20 @@ interface Case {
 }
 
 const PAGES: Case[] = [
-  { path: "/orders?f.channel.in=phone", viewTypes: ["table", "list", "board"] },
-  { path: "/rtl?f.channel.in=phone", viewTypes: ["table", "list", "board"] },
+  {
+    path: "/orders?f.channel.in=phone",
+    viewTypes: ["table", "list", "cards", "board"],
+  },
+  {
+    path: "/rtl?f.channel.in=phone",
+    viewTypes: ["table", "list", "cards", "board"],
+  },
   { path: "/restyled", viewTypes: ["table"] },
-  { path: "/memory", viewTypes: ["table", "list", "board"] },
-  { path: "/localized/en", viewTypes: ["table", "list", "board"] },
-  { path: "/editing", viewTypes: ["table", "list"] },
+  { path: "/memory", viewTypes: ["table", "list", "cards", "board"] },
+  { path: "/localized/en", viewTypes: ["table", "list", "cards", "board"] },
+  { path: "/editing", viewTypes: ["table", "list", "cards"] },
   { path: "/features", viewTypes: ["table"] },
-  { path: "/components", viewTypes: ["table", "list"] },
+  { path: "/components", viewTypes: ["table", "list", "cards"] },
 ];
 
 const WIDTHS = [1500, 800, 375];
@@ -35,7 +41,7 @@ const boxOf = async (page: Page) => {
 function readTopRow() {
   const cell = document
     .querySelector("[data-select-row]")
-    ?.closest(".fg-grid, .fg-list, .fg-board")
+    ?.closest(".fg-grid, .fg-list, .fg-cards, .fg-board")
     ?.querySelector<HTMLElement>(".fg-selection-cell");
   if (!cell) {
     return "no selection cell";
@@ -64,7 +70,7 @@ function readTopRow() {
       problems.push(`clipped: ${name}`);
     }
   }
-  const line = cell.closest(".fg-list-top") ?? cell;
+  const line = cell.closest(".fg-list-top, .fg-cards-top") ?? cell;
   const next = line.nextElementSibling?.getBoundingClientRect();
   if (next && next.height > 0 && next.top < box.bottom - 1) {
     problems.push("the rows overlap the top row");
@@ -76,7 +82,7 @@ async function selectAndClear(page: Page, url: string) {
   await open(page, url);
   await expect(firstCheck(page)).toBeVisible();
   const grid = page
-    .locator(".fg-grid, .fg-list, .fg-board")
+    .locator(".fg-grid, .fg-list, .fg-cards, .fg-board")
     .filter({ has: firstCheck(page) });
   const cell = grid.locator(".fg-selection-cell");
   const line = cell.locator(":scope > :not(.fg-selection)");
@@ -111,7 +117,7 @@ for (const { path, viewTypes } of PAGES) {
 }
 
 for (const width of WIDTHS) {
-  for (const viewType of ["table", "list", "board"]) {
+  for (const viewType of ["table", "list", "cards", "board"]) {
     test(`journey 1 at ${width}px in the ${viewType}: the top row is never clipped, with or without a selection`, async ({
       page,
     }) => {

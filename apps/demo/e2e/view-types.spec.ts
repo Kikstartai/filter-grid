@@ -32,6 +32,7 @@ const PART_ROOTS: Record<string, string> = {
   total: "total",
   grid: "grid",
   list: "list",
+  cards: "cards",
   board: "board",
 };
 
@@ -78,6 +79,18 @@ test("the in-memory route filters, sorts and totals with no request", async ({
   expect(requests()).toBe(0);
 });
 
+test("the list keeps the query, and /restyled draws it too", async ({
+  page,
+}) => {
+  for (const path of ["/orders", "/restyled"]) {
+    await open(page, `${path}?view-type=list&f.region.in=gauteng`);
+    await expect(
+      page.locator("[data-part=list] [data-card]").first(),
+    ).toBeVisible();
+    await expect(activePill(page, "region")).toBeVisible();
+  }
+});
+
 test.describe("parts mount alone", () => {
   for (const [part, root] of Object.entries(PART_ROOTS)) {
     test(part, async ({ page }) => {
@@ -98,12 +111,12 @@ test.describe("parts mount alone", () => {
   }
 });
 
-test("table, list and board keep the query", async ({ page }) => {
+test("table, cards and board keep the query", async ({ page }) => {
   await openGrid(page, "/orders");
   await pick(page, "region", "gauteng");
-  await page.locator("[data-view-type=list]").click();
+  await page.locator("[data-view-type=cards]").click();
   await expect(page).toHaveURL(
-    /f\.region\.in=gauteng.*view-type=list|view-type=list.*f\.region\.in=gauteng/,
+    /f\.region\.in=gauteng.*view-type=cards|view-type=cards.*f\.region\.in=gauteng/,
   );
   await expect(activePill(page, "region")).toBeVisible();
   await expect(page.locator("[data-card]").first()).toBeVisible();
@@ -128,15 +141,15 @@ test("table, list and board keep the query", async ({ page }) => {
 test("URL round-trip", async ({ page }) => {
   await open(
     page,
-    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&view-type=list",
+    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&view-type=cards",
   );
-  await expect(page.locator("[data-part=list]")).toBeVisible();
+  await expect(page.locator("[data-part=cards]")).toBeVisible();
   await expect(
     pills(page).locator("[data-pill-field][data-active]"),
   ).toHaveCount(2);
   await expect(sortButton(page)).toHaveText(/Sort: Created, oldest first/);
   expect(await urlPath(page)).toBe(
-    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&view-type=list",
+    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&view-type=cards",
   );
   await openGrid(page, "/orders?f.total.neq=100000");
   await expect(
@@ -149,11 +162,11 @@ test("URL round-trip", async ({ page }) => {
   expect(await urlPath(page)).toBe("/orders?f.total.neq=100000");
 });
 
-test("the card list fills the width and follows its most cards per row", async ({
+test("the cards fills the width and follows its most cards per row", async ({
   page,
 }) => {
-  await open(page, "/orders?view-type=list");
-  const scroller = page.locator("[data-part=list-scroller]");
+  await open(page, "/orders?view-type=cards");
+  const scroller = page.locator("[data-part=cards-scroller]");
   const main = page.locator(".workspace-main");
   await expect(scroller.locator("[data-card]").first()).toBeVisible();
   const mainWidth = await main.evaluate((element) => element.clientWidth);

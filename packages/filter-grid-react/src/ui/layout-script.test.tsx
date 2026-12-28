@@ -93,7 +93,7 @@ describe("the view named in the address", () => {
     expect(plan.url).toMatchObject({
       viewTypeName: "a.view-type",
       defaultViewType: "list",
-      viewTypes: ["table", "list", "board"],
+      viewTypes: ["table", "list", "cards", "board"],
     });
   });
 
@@ -131,19 +131,21 @@ describe("the view named in the address", () => {
 });
 
 describe("Sort before the first paint", () => {
-  function readFixed(def: BaseGridDef): boolean {
+  function readUnsorted(def: BaseGridDef): string[] {
     return readPlan(
       renderToString(
         <FilterGridProvider def={def} rows={TEST_ROWS}>
           <DataGrid />
         </FilterGridProvider>,
       ),
-    ).url.fixedBoardOrder;
+    ).url.unsortedViewTypes;
   }
 
   test("only a board in a fixed order tells the script to hide Sort", () => {
-    expect(readFixed(TEST_GRID_DEF)).toBe(false);
-    expect(readFixed({ ...TEST_GRID_DEF, reorderField: "rank" })).toBe(true);
+    expect(readUnsorted(TEST_GRID_DEF)).toEqual([]);
+    expect(readUnsorted({ ...TEST_GRID_DEF, reorderField: "rank" })).toEqual([
+      "board",
+    ]);
   });
 });
 

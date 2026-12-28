@@ -56,6 +56,7 @@ export const TEST_DEF: BaseGridDef = offerAll({
   id: "things",
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: "status",
+  viewTypes: ["table", "list", "cards", "board"],
   totalFields: ["total", "number"],
   searchFields: TEST_SEARCH_FIELDS,
   fields: PLAIN_FIELDS,

@@ -16,7 +16,6 @@ import {
   type PresetViewDef,
 } from "./preset-views.ts";
 import type { QueryState } from "./query-state.ts";
-import { GRID_VIEW_TYPES, type GridViewType } from "./query-store.ts";
 import {
   arbitraryQuery,
   FC_PARAMS,
@@ -25,6 +24,7 @@ import {
   WIDE_DEF,
 } from "./query.fixture.ts";
 import { encodeViewState, readUrlState } from "./url-state.ts";
+import { listDefViewTypes, type GridViewType } from "./view-types.ts";
 
 const BIG: PresetViewDef = {
   id: "big",
@@ -54,7 +54,7 @@ describe("preset views", () => {
     const query = toPresetQuery(DEF, CAPABILITIES, BIG);
     const encode = (state: QueryState, viewType: GridViewType) =>
       encodeViewState(DEF, CAPABILITIES, state, viewType);
-    for (const viewType of GRID_VIEW_TYPES) {
+    for (const viewType of listDefViewTypes(DEF)) {
       expect(
         isPresetModified(
           DEF,
@@ -134,7 +134,7 @@ describe("preset views", () => {
     query.filters.map((filter) => JSON.stringify(filter)).sort();
 
   const arbitraryViewType: fc.Arbitrary<GridViewType> = fc.constantFrom(
-    ...GRID_VIEW_TYPES,
+    ...listDefViewTypes(WIDE_DEF),
   );
 
   test(

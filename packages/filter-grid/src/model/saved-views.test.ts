@@ -191,7 +191,9 @@ const columnArb = fc.record({
 const stateArb = fc.record({
   query: fc.oneof(
     fc.record({ search: fc.string({ maxLength: 6 }) }),
-    fc.record({ viewType: fc.constantFrom("table", "list", "board", "grid") }),
+    fc.record({
+      viewType: fc.constantFrom("table", "list", "cards", "board", "grid"),
+    }),
     fc.anything(),
   ),
   layout: fc.oneof(

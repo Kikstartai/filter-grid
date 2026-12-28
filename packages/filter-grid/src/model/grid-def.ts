@@ -1,4 +1,5 @@
 import type { PresetViewDef } from "./preset-views.ts";
+import type { GridViewType } from "./view-types.ts";
 import type { FilterOp } from "./operators.ts";
 import type { PeriodDef } from "./periods.ts";
 
@@ -137,6 +138,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   searchFields?: string[];
   reorderField?: string;
   key?: string;
+  viewTypes?: GridViewType[];
   views?: PresetViewDef[];
   yearStart?: number;
 }

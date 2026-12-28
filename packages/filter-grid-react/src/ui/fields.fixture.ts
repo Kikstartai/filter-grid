@@ -50,5 +50,6 @@ export const TEST_GRID_DEF: BaseGridDef = {
   groups: ["status", "region", "name", "note"],
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: "status",
+  viewTypes: ["table", "list", "cards", "board"],
   searchFields: ["name"],
 };

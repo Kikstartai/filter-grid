@@ -20,6 +20,7 @@ import { createSummaryStores } from "./summary-stores.ts";
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
   holdsAllRows: false,
+  viewTypes: ["table", "list", "cards", "board"],
   allows: () => true,
   filterOps: {},
   sortFields: ["created_at", "total"],

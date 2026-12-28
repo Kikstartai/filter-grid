@@ -14,6 +14,7 @@ const MEMORY: DataSourceCapabilities = listGridCapabilities(TEST_DEF, true);
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
   holdsAllRows: false,
+  viewTypes: ["table", "list", "cards", "board"],
   allows: (query) =>
     query.filters.every(
       (filter) =>

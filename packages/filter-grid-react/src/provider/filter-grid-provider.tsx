@@ -11,10 +11,9 @@ import {
   resolveTimeZone,
   getViewTypeUrlName,
   getEditUrlParam,
-  EDIT_VIEW_TYPE,
-  GRID_VIEW_TYPES,
+  getEditViewType,
   listUrlNames,
-  isBoardOrderFixed,
+  isSortOffered,
   PERSISTED_LAYOUT,
   type BaseGridDef,
   type GridViewType,
@@ -169,19 +168,22 @@ function createLayoutUrl(
     return null;
   }
   const { def, source, urlPrefix } = value.meta;
+  const { capabilities } = source;
   const { query } = value.state;
   return {
     viewTypeName: getViewTypeUrlName(urlPrefix),
     defaultViewType: query.defaultViewType,
     renderedViewType: query.getViewType(),
-    viewTypes: GRID_VIEW_TYPES,
+    viewTypes: capabilities.viewTypes,
     emptyViewType: props.initialState?.query
       ? query.getViewType()
       : query.defaultViewType,
     editParam: getEditUrlParam(urlPrefix),
-    editViewType: EDIT_VIEW_TYPE,
-    names: listUrlNames(source.capabilities, urlPrefix),
-    fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
+    editViewType: getEditViewType(capabilities) ?? query.defaultViewType,
+    names: listUrlNames(capabilities, urlPrefix),
+    unsortedViewTypes: capabilities.viewTypes.filter(
+      (viewType) => !isSortOffered(def, query.getQuery(), source, viewType),
+    ),
   };
 }
 

@@ -3,6 +3,7 @@ import type { QueryStore } from "./query-store.ts";
 import type { RowStore } from "./row-store.ts";
 import type { Listener } from "./store.ts";
 import type { ViewSlot } from "./view-slot.ts";
+import { VIEW_TYPES } from "./view-types.ts";
 
 type BoardWatch = Pick<ViewSlot<BoardStore>, "get" | "watch">;
 
@@ -16,7 +17,7 @@ function isRefused(
   rows: RowStore,
   board: BoardWatch,
 ): boolean {
-  if (query.getViewType() === "board") {
+  if (VIEW_TYPES[query.getViewType()].reads === "lanes") {
     return board.get()?.getState().problem != null;
   }
   return rows.getState().status === "error";

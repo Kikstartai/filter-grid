@@ -302,12 +302,12 @@ describe("the view type named in the address, before the first paint", () => {
       viewTypeName: "view-type",
       defaultViewType: "table",
       renderedViewType: "table",
-      viewTypes: ["table", "list", "board"],
+      viewTypes: ["table", "list", "cards", "board"],
       emptyViewType: "table",
       editParam: ["edit", "1"],
       editViewType: "table",
       names: ["view-type", "q", "sort", "edit"],
-      fixedBoardOrder: true,
+      unsortedViewTypes: ["board"],
       ...url,
     },
   });
@@ -327,14 +327,17 @@ describe("the view type named in the address, before the first paint", () => {
       [name("sort")]: "none",
     });
     expect(
-      runScript(planFor({ fixedBoardOrder: false }), {}, "?view-type=board"),
+      runScript(planFor({ unsortedViewTypes: [] }), {}, "?view-type=board"),
     ).toEqual(pending);
   });
 
-  test("the default view type, no view type and an unknown view type change nothing", () => {
+  test("the default view type, no view type and one the grid does not offer change nothing", () => {
     expect(runScript(planFor(), {}, "?view-type=table")).toEqual({});
     expect(runScript(planFor(), {}, "")).toEqual({});
     expect(runScript(planFor(), {}, "?view-type=gallery")).toEqual({});
+    expect(
+      runScript(planFor({ viewTypes: ["table"] }), {}, "?view-type=board"),
+    ).toEqual({});
     expect(
       runScript(
         planFor({ defaultViewType: "board", renderedViewType: "board" }),

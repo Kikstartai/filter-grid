@@ -18,6 +18,7 @@ import { normalizeOptionRequest, selectOptions } from "./option-search.ts";
 import type { QueryState } from "./query-state.ts";
 import type { MoveWrite } from "./reorder.ts";
 import { toWireRows, toWireValue } from "./wire-value.ts";
+import { listSourceViewTypes } from "./view-types.ts";
 
 export interface PageResult {
   rows: GridRow[];
@@ -271,6 +272,7 @@ export function createGridSource(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;
   const { getRows, getLanes, getOptions, getRow } = functions;
+  const capabilities = listGridCapabilities(def, holdsAllRows);
   const { saveEdits, moveRow } = functions;
   const exported = functions.export;
   const rows = (query: RowsQuery, signal: AbortSignal) =>
@@ -278,7 +280,13 @@ export function createGridSource(
   return withLiteralFilters(
     def,
     {
-      capabilities: listGridCapabilities(def, holdsAllRows),
+      capabilities: {
+        ...capabilities,
+        viewTypes: listSourceViewTypes(
+          capabilities.viewTypes,
+          features.getLanes,
+        ),
+      },
       features,
       listRows: async (query, limit, signal, includes = {}) =>
         toRowsPage(

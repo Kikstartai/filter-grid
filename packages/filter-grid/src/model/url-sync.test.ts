@@ -174,7 +174,7 @@ describe("the open row in the URL", () => {
     store.setOpenRow("7");
     store.dispatch(setStatus(["open"]));
     expect(store.getOpenRow()).toBe("7");
-    expect(encodeView(store)).toBe("f.status.in=open");
+    expect(encodeView(store)).toBe("f.status.in=open&view-type=table");
   });
 
   test("a row opens in Edit mode too", () => {

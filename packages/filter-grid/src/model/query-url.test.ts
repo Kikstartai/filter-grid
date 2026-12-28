@@ -7,12 +7,7 @@ import { toLiteralQuery } from "./literal-filters.ts";
 import { FILTER_OPS } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
-import {
-  GRID_VIEW_TYPES,
-  normalizeViewType,
-  normalizeQuery,
-  type GridViewType,
-} from "./query-store.ts";
+import { normalizeQuery } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 import {
@@ -26,6 +21,7 @@ import {
   WIDE_DEF,
 } from "./query.fixture.ts";
 import { encodeUrlState, readUrlState } from "./url-state.ts";
+import { listDefViewTypes, type GridViewType } from "./view-types.ts";
 
 const DEF = WIDE_DEF;
 const CAPABILITIES = WIDE_CAPABILITIES;
@@ -176,7 +172,7 @@ describe("view type default", () => {
   }
 
   test("with no view type in the url the default is the view type", () => {
-    for (const defaultViewType of GRID_VIEW_TYPES) {
+    for (const defaultViewType of listDefViewTypes(DEF)) {
       expect(
         readUrlState(DEF, CAPABILITIES, "", defaultViewType).viewType,
       ).toBe(defaultViewType);
@@ -207,19 +203,13 @@ describe("view type default", () => {
     expect(writeViewType("table", "table")).toBe("");
     expect(writeViewType("board", "table")).toBe("view-type=board");
   });
-
-  test("a default the grid has no view type for falls back to table", () => {
-    expect(normalizeViewType("grid")).toBe("table");
-    expect(normalizeViewType(undefined)).toBe("table");
-    expect(normalizeViewType("list")).toBe("list");
-  });
 });
 
 describe("query url properties", () => {
   test(
     "every view type survives the round trip under every default",
     () => {
-      const viewType = fc.constantFrom(...GRID_VIEW_TYPES);
+      const viewType = fc.constantFrom(...listDefViewTypes(DEF));
       fc.assert(
         fc.property(
           arbitraryQuery,

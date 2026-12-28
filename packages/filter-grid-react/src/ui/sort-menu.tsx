@@ -15,10 +15,11 @@ import {
 
 import {
   getFieldLabel,
-  isBoardOrderFixed,
   isDefaultSort,
+  isSortOffered,
   listGroupLevelFields,
   listOfferedSorts,
+  VIEW_TYPES,
   type BaseFieldDef,
   type Sort,
   type SortDirection,
@@ -385,7 +386,7 @@ export function SortMenu() {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
   const viewType = useGridViewType();
-  if (viewType === "board" && isBoardOrderFixed(def, query, source)) {
+  if (!isSortOffered(def, query, source, viewType)) {
     return null;
   }
   return <SortButton />;
@@ -394,7 +395,7 @@ export function SortMenu() {
 export function GroupMenu() {
   const capabilities = useCapabilities();
   const viewType = useGridViewType();
-  if (capabilities.groupFields.length === 0 || viewType !== "table") {
+  if (capabilities.groupFields.length === 0 || !VIEW_TYPES[viewType].grouping) {
     return null;
   }
   return <GroupButton />;

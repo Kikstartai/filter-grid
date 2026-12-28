@@ -27,6 +27,7 @@ import { isIsoDay } from "./cell-validate.ts";
 import { getFirstProblem } from "./query-validate.ts";
 import { validatePresetViews } from "./preset-views.ts";
 import type { Problem } from "./problems.ts";
+import { validateViewTypes } from "./view-types.ts";
 
 const SEARCH_TYPES: FieldType[] = [
   "text",
@@ -284,7 +285,7 @@ function validateCalculatedFields(def: BaseGridDef): Problem | null {
     : toFieldProblem(def, "invalid_calculated_field", queried);
 }
 
-// Every source checks its def here once, when it is made: each field key against the one rule, then the calculated fields, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control, operators and periods, then the year's start, then the preset views.
+// Every source checks its def here once, when it is made: each field key against the one rule, then the calculated fields, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control, operators and periods, then the year's start, then the view types, then the preset views.
 export function validateGridDef(def: BaseGridDef): Problem | null {
   const named = def.fields.find((field) => !isFieldKey(field.key));
   if (named) {
@@ -333,5 +334,5 @@ export function validateGridDef(def: BaseGridDef): Problem | null {
   if (!Number.isInteger(yearStart) || yearStart < 1 || yearStart > 12) {
     return { code: "invalid_year_start", params: { grid: def.id } };
   }
-  return validatePresetViews(def);
+  return validateViewTypes(def) ?? validatePresetViews(def);
 }

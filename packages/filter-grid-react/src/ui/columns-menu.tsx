@@ -13,6 +13,7 @@ import {
   defaultColumns,
   listOfferedSorts,
   patchColumn,
+  VIEW_TYPES,
   type ColumnState,
 } from "@kikstart/filter-grid";
 
@@ -94,7 +95,7 @@ function ColumnToggle({
 
 export function ColumnsMenu() {
   const viewType = useGridViewType();
-  if (viewType !== "table") {
+  if (!VIEW_TYPES[viewType].columns) {
     return null;
   }
   return <ColumnsPopover />;

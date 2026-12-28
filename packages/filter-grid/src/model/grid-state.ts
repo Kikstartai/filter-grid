@@ -12,7 +12,6 @@ import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import {
   normalizeQuery,
-  type GridViewType,
   type HistoryWrite,
   type QueryStore,
 } from "./query-store.ts";
@@ -31,6 +30,7 @@ import {
   readUrlState,
   type UrlState,
 } from "./url-state.ts";
+import type { GridViewType } from "./view-types.ts";
 
 export interface GridQuery extends QueryState {
   viewType: GridViewType;
@@ -129,7 +129,7 @@ export function resolveUrlState(
     },
     defaultViewType,
   );
-  // An edit link that names no view opens the table, so a view given with Edit mode is named even when it is the default.
+  // An edit link that names no view type opens the one Edit mode runs on, so a view given with Edit mode is named even when it is the default.
   const named =
     patch.viewType === undefined
       ? ""
@@ -152,7 +152,8 @@ export function readGridQuery(
   const { viewType, ...rest } = toGridQuery(
     readUrlState(def, capabilities, own),
   );
-  return new URLSearchParams(own).has(getViewTypeUrlName(""))
+  // Only a view type the def offers is named, so any other leaves the provider's default.
+  return new URLSearchParams(own).get(getViewTypeUrlName("")) === viewType
     ? { ...rest, viewType }
     : rest;
 }
@@ -227,7 +228,12 @@ export function normalizeGridState(
   }
   try {
     const query = toGridQuery(
-      resolveUrlState(def, capabilities, given as Partial<GridQuery>, "table"),
+      resolveUrlState(
+        def,
+        capabilities,
+        given as Partial<GridQuery>,
+        capabilities.viewTypes[0],
+      ),
     );
     return {
       query: { ...query, edit: false, row: null },

@@ -19,6 +19,7 @@ import {
   type FilterOp,
 } from "./operators.ts";
 import type { QueryState } from "./query-state.ts";
+import { listDefViewTypes, type GridViewType } from "./view-types.ts";
 
 export interface DataSourceCapabilities {
   holdsAllRows: boolean;
@@ -29,6 +30,7 @@ export interface DataSourceCapabilities {
   sortFields: string[];
   thenByFields: string[];
   searchFields: string[];
+  viewTypes: GridViewType[];
 }
 
 export function listAllowedOps(
@@ -195,6 +197,7 @@ function buildCapabilities(
     sortFields,
     thenByFields,
     searchFields,
+    viewTypes: listDefViewTypes(def),
     allows: (query) =>
       hasFilterOps(filterOps, groupOps, query) && isReadableQuery(def, query),
   };

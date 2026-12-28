@@ -1,6 +1,6 @@
 import type { BaseFieldDef } from "./grid-def.ts";
-import type { GridViewType } from "./query-store.ts";
 import type { ColumnState } from "./saved-views.ts";
+import type { GridViewType } from "./view-types.ts";
 
 export type LayoutField = Pick<
   BaseFieldDef,
@@ -31,7 +31,7 @@ export interface LayoutUrl {
   editParam: [string, string];
   editViewType: GridViewType;
   names: string[];
-  fixedBoardOrder: boolean;
+  unsortedViewTypes: readonly GridViewType[];
 }
 
 export interface LayoutPlan {
@@ -339,7 +339,7 @@ export function createPersistedLayout() {
       [gridVariable(prefix, "pending")]: "flex",
       [gridVariable(prefix, "switch")]: "hidden",
     };
-    if (viewType === "board" && url.fixedBoardOrder) {
+    if (url.unsortedViewTypes.includes(viewType)) {
       variables[gridVariable(prefix, "sort")] = "none";
     }
     return variables;

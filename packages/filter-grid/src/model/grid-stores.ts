@@ -33,8 +33,6 @@ import { createPanelStore, type PanelStore } from "./panel-state.ts";
 import type { QueryAction } from "./query-actions.ts";
 import {
   createQueryStore,
-  normalizeViewType,
-  type GridViewType,
   type HistoryWrite,
   type QueryCompletion,
   type QueryStore,
@@ -73,6 +71,7 @@ import {
   createGroupSlot,
   type ViewSlot,
 } from "./view-slot.ts";
+import { normalizeViewType, type GridViewType } from "./view-types.ts";
 
 export interface GridStoreState {
   query: QueryStore;
@@ -193,7 +192,10 @@ function createState(
   layout: GridLayout,
 ): GridStoreState {
   const { capabilities } = source;
-  const defaultViewType = normalizeViewType(options.defaultViewType);
+  const defaultViewType = normalizeViewType(
+    capabilities,
+    options.defaultViewType,
+  );
   const initial = resolveUrlState(
     def,
     capabilities,

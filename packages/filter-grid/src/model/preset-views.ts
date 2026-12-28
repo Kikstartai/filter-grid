@@ -5,9 +5,9 @@ import { listUserCapabilities } from "./literal-filters.ts";
 import type { Problem } from "./problems.ts";
 import { defaultQuery, validateUserQuery } from "./query-actions.ts";
 import type { Combinator, Filter, QueryState } from "./query-state.ts";
-import { DEFAULT_VIEW_TYPE, type GridViewType } from "./query-store.ts";
 import { isSameViewName, type ViewNameProblem } from "./saved-views.ts";
 import { encodeViewState, readUrlState } from "./url-state.ts";
+import type { GridViewType } from "./view-types.ts";
 
 export interface PresetViewDef {
   id: string;
@@ -72,7 +72,7 @@ export function toPresetQuery(
   return readUrlState(
     def,
     capabilities,
-    encodeViewState(def, capabilities, raw, DEFAULT_VIEW_TYPE),
+    encodeViewState(def, capabilities, raw, capabilities.viewTypes[0]),
   ).query;
 }
 

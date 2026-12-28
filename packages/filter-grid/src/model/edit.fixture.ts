@@ -39,6 +39,7 @@ export const EDIT_DEF: BaseGridDef = {
   fields: EDIT_FIELDS,
   defaultSort: [{ field: "title", direction: "asc" }],
   laneField: "status",
+  viewTypes: ["table", "list", "cards", "board"],
   groups: ["status"],
   searchFields: ["title"],
   reorderField: "position",

@@ -25,6 +25,7 @@ import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError, toProblem, type Problem } from "./problems.ts";
 import { createStore, subscribeOnDemand } from "./store.ts";
 import { toWireKey } from "./wire-value.ts";
+import { VIEW_TYPES, type GridViewType } from "./view-types.ts";
 
 export const LANE_PAGE_SIZE = 50;
 
@@ -152,6 +153,19 @@ export function isBoardOrderFixed(
   return resolveLaneQueries(def, query, source)?.manual === true;
 }
 
+// Lanes read in the def's manual order take no other sort, so the Sort button would do nothing there.
+export function isSortOffered(
+  def: BaseGridDef,
+  query: QueryState,
+  source: Pick<DataSource, "capabilities" | "features">,
+  viewType: GridViewType,
+): boolean {
+  return (
+    VIEW_TYPES[viewType].reads === "rows" ||
+    !isBoardOrderFixed(def, query, source)
+  );
+}
+
 type LaneCount = Pick<LaneAnswer, "lane" | "count">;
 
 function listLaneCounts(answers: LaneAnswer[]): LaneCount[] {
@@ -197,7 +211,7 @@ export function createBoardStore(
   const laneStores = new Map(
     [...laneQueries].map(([lane, query]) => [
       lane,
-      createQueryStore(def, source.capabilities, query, "board"),
+      createQueryStore(def, source.capabilities, query),
     ]),
   );
   const [firstStore] = laneStores.values();

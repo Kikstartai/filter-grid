@@ -67,6 +67,7 @@ export const SAMPLE_DEF: BaseGridDef = {
   totalFields: ["amount", "weight"],
   searchFields: ["name", "note", "qty"],
   laneField: "status",
+  viewTypes: ["table", "list", "cards", "board"],
   reorderField: "rank",
 };
 

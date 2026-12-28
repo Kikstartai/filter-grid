@@ -1,7 +1,7 @@
 export {
   createBoardStore,
   getLaneQueries,
-  isBoardOrderFixed,
+  isSortOffered,
   LANE_PAGE_SIZE,
   listAllTransitions,
   type BoardStore,
@@ -335,19 +335,22 @@ export {
 } from "./model/preset-views.ts";
 export {
   createQueryStore,
-  EDIT_VIEW_TYPE,
-  GRID_VIEW_TYPES,
   normalizeEdit,
-  normalizeViewType,
   normalizeQuery,
   resolveEditAvailability,
   type EditAvailability,
   type EditModeState,
-  type GridViewType,
   type HistoryWrite,
   type QueryCompletion,
   type QueryStore,
 } from "./model/query-store.ts";
+export {
+  getEditViewType,
+  isGridViewType,
+  VIEW_TYPES,
+  type GridViewType,
+  type ViewTypeTraits,
+} from "./model/view-types.ts";
 export {
   decodeQuery,
   encodeQuery,

@@ -42,6 +42,7 @@ export const HARNESS_GRID_DEF: BaseGridDef = {
   id: "harness",
   defaultSort: [{ field: "number", direction: "asc" }],
   laneField: "status",
+  viewTypes: ["table", "list", "cards", "board"],
   reorderField: "rank",
   searchFields: ["title"],
   filters: ["title", "status", "team", "owner", "points", "due_on"],

@@ -984,36 +984,42 @@ describe("a refusal after rows were shown", () => {
 });
 
 describe("the view type switch's onViewTypeChange", () => {
-  const VIEW_TYPES = [
-    { viewType: "table" as const, label: "Table" },
-    { viewType: "list" as const, label: "List" },
-    { viewType: "board" as const, label: "Board" },
-  ];
-
   function runPick(fixture: GridFixture, viewType: string) {
     const value = createFixtureValue(fixture);
     const calls: string[] = [];
     const control = renderShallow(
-      <ViewTypeSwitch
-        viewTypes={VIEW_TYPES}
-        onViewTypeChange={(next) => calls.push(next)}
-      />,
+      <ViewTypeSwitch onViewTypeChange={(next) => calls.push(next)} />,
       value,
     );
     (control.props.onValueChange as (next: string | null) => void)(viewType);
     return { calls, viewType: value.state.query.getViewType() };
   }
 
-  test("it is named View type and each option reads its label", () => {
-    const html = renderGrid(<ViewTypeSwitch viewTypes={VIEW_TYPES} />);
+  test("it is named View type and offers the def's view types in order, each an icon with a name", () => {
+    const html = renderGrid(<ViewTypeSwitch />);
     expect(html).toMatch(
       /data-part="view-type-switch"[^>]*aria-label="View type"|aria-label="View type"[^>]*data-part="view-type-switch"/,
     );
-    for (const { viewType, label } of VIEW_TYPES) {
-      expect(html).toMatch(
-        new RegExp(`data-view-type="${viewType}"[^>]*>(?:<[^>]+>)*${label}`),
-      );
-    }
+    const names = html.matchAll(/aria-label="(\w+)" data-view-type="(\w+)"/g);
+    expect([...names].map((match) => match.slice(1))).toEqual([
+      ["Table", "table"],
+      ["List", "list"],
+      ["Cards", "cards"],
+      ["Board", "board"],
+    ]);
+    expect(html.match(/data-view-type="\w+"[^>]*><svg/g)).toHaveLength(4);
+  });
+
+  test("an application names a view type through its messages", () => {
+    const html = renderGrid(<ViewTypeSwitch />, {
+      messages: { "view-type-cards": "Grid" },
+    });
+    expect(html).toContain('aria-label="Grid" data-view-type="cards"');
+  });
+
+  test("a grid with one view type draws no switch", () => {
+    const def = { ...TEST_GRID_DEF, viewTypes: undefined };
+    expect(renderGrid(<ViewTypeSwitch />, { def })).toBe("");
   });
 
   test("picking a view type sets it and calls onViewTypeChange once with it", () => {
@@ -1037,10 +1043,7 @@ describe("the view type switch's onViewTypeChange", () => {
     const value = createFixtureValue();
     const calls: string[] = [];
     renderShallow(
-      <ViewTypeSwitch
-        viewTypes={VIEW_TYPES}
-        onViewTypeChange={(next) => calls.push(next)}
-      />,
+      <ViewTypeSwitch onViewTypeChange={(next) => calls.push(next)} />,
       value,
     );
     const { query } = value.state;

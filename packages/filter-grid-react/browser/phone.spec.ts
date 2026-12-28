@@ -68,7 +68,7 @@ test("on a phone the table, its toolbar and the view type switch fit the screen 
 test("on a phone the card list draws whole cards that do not overlap", async ({
   page,
 }) => {
-  await openGrid(page, "/list");
+  await openGrid(page, "/cards");
   await expect(page.locator("[data-card]").first()).toBeVisible();
   await expectNoSidewaysScroll(page);
   expect(await overlaps(page.locator("[data-card]"))).toEqual([]);
@@ -95,5 +95,6 @@ test("on a phone Filters opens the drawer, a filter added there narrows the rows
   );
 });
 
+testSelectAll("cards");
 testSelectAll("list");
 testSelectAll("table");

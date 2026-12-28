@@ -18,7 +18,9 @@ async function expectState(page: Page, state: "true" | "false" | "mixed") {
 
 async function loadNextPage(page: Page) {
   await page
-    .locator("[data-part=list-scroller], [data-part=grid-scroller]")
+    .locator(
+      "[data-part=cards-scroller], [data-part=list-scroller], [data-part=grid-scroller]",
+    )
     .evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
   await expect(loaded(page)).toHaveAttribute(
     "data-value",
@@ -38,7 +40,7 @@ function readPlaces(page: Page) {
   );
 }
 
-export function testSelectAll(viewType: "list" | "table") {
+export function testSelectAll(viewType: "cards" | "list" | "table") {
   const open = (page: Page) => openGrid(page, `/paged-${viewType}`);
 
   test(`in the ${viewType}, select all ticks every loaded row, is partly on after one is unticked, and clears when everything is ticked`, async ({
@@ -144,21 +146,36 @@ export function testSelectAll(viewType: "list" | "table") {
     });
   }
 
-  test(`leaving the ${viewType} with everything matching selected releases the selection`, async ({
+  test(`leaving the ${viewType} with everything matching selected keeps it, and unticking one row there ends it`, async ({
     page,
   }) => {
     await open(page);
     await box(page).click();
     await offer(page).click();
-    await expect(page.locator("[data-selection=matching]")).toBeVisible();
+    const matching = page.locator("[data-selection=matching]");
+    await expect(matching).toBeVisible();
     await page
-      .getByRole("radio", { name: viewType === "list" ? "Table" : "List" })
+      .getByRole("radio", { name: viewType === "cards" ? "Table" : "Cards" })
       .click();
     await expect(
-      page.locator(viewType === "list" ? ".fg-row" : "[data-card]").first(),
+      page.locator(viewType === "cards" ? ".fg-row" : ".fg-cards-slot").first(),
     ).toBeVisible();
-    await expectState(page, "false");
-    await expect(ticked(page)).toHaveCount(0);
+    await expect(matching).toBeVisible();
+    await expectState(page, "true");
+    await expect(checks(page).first()).toBeChecked();
+    await checks(page).first().click();
+    await expect(selectedRows(page)).toHaveText(`${PAGE_SIZE - 1} selected`);
+  });
+
+  test(`in the ${viewType}, a tick draws no title again`, async ({ page }) => {
+    await open(page);
+    await checks(page).first().click();
+    const before = await page.evaluate(() => window.titleDraws);
+    expect(before).toBeGreaterThan(0);
+    await checks(page).nth(1).click();
+    await box(page).click();
+    await expectState(page, "true");
+    expect(await page.evaluate(() => window.titleDraws)).toBe(before);
   });
 
   test(`in the ${viewType}, Tab goes through the bar in the order it is shown`, async ({

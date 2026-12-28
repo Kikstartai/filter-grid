@@ -1,19 +1,21 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "@ui-sdk/react/button";
+import { MenuItem } from "@ui-sdk/react/menu";
 
-import { defaultQuery, type GridViewType } from "@kikstart/filter-grid";
+import {
+  defaultQuery,
+  isGridViewType,
+  type GridRow,
+  type GridViewType,
+} from "@kikstart/filter-grid";
 import {
   createMemorySource,
   type MemoryFunctions,
 } from "@kikstart/filter-grid/memory";
 
 import { EditableDataGrid, EditButton } from "../src/edit/index.ts";
-import {
-  FilterGridProvider,
-  useGridViewType,
-  useRowSelection,
-} from "../src/index.ts";
+import { FilterGridProvider, useRowSelection } from "../src/index.ts";
 import {
   CardList,
   CountDisplay,
@@ -24,10 +26,13 @@ import {
   FilterSidebarLayout,
   FilterSidebarToggle,
   GroupMenu,
+  GridView,
+  RowList,
   ViewTypeSwitch,
   SearchFilter,
   SortMenu,
   StatusBoard,
+  type GridCells,
 } from "../src/ui/index.ts";
 import {
   EDITABLE_FIELDS,
@@ -46,22 +51,20 @@ interface ReadGridProps {
   viewType: GridViewType;
 }
 
+interface CountedTitleProps {
+  row: GridRow;
+}
+
 interface ChangeElsewhereProps {
   source: MemoryFunctions;
 }
-
-const VIEW_TYPES = [
-  { viewType: "table" as const, label: "Table" },
-  { viewType: "list" as const, label: "List" },
-  { viewType: "board" as const, label: "Board" },
-];
 
 function Workspace({ children }: WorkspaceProps) {
   return (
     <main className="harness">
       <header className="harness-head">
         <CountDisplay />
-        <ViewTypeSwitch viewTypes={VIEW_TYPES} />
+        <ViewTypeSwitch />
       </header>
       <FilterSidebar defaultOpen={false}>
         <FilterBar>
@@ -79,15 +82,31 @@ function Workspace({ children }: WorkspaceProps) {
   );
 }
 
-function ReadDisplay() {
-  const viewType = useGridViewType();
-  if (viewType === "list") {
-    return <CardList titleField="title" badgeField="status" />;
-  }
-  if (viewType === "board") {
-    return <StatusBoard titleField="title" detailFields={["team", "points"]} />;
-  }
+function ReadTable() {
   return <DataGrid rowNumbers />;
+}
+
+function ReadCards() {
+  return <CardList titleField="title" badgeField="status" />;
+}
+
+function RowIcon() {
+  return <i data-row-icon>★</i>;
+}
+
+function ReadList() {
+  return (
+    <RowList
+      titleField="title"
+      endFields={["owner", "due_on"]}
+      icon={RowIcon}
+      rowActions={() => <MenuItem value="rename">Rename</MenuItem>}
+    />
+  );
+}
+
+function ReadBoard() {
+  return <StatusBoard titleField="title" detailFields={["team", "points"]} />;
 }
 
 function ReadGrid({ viewType }: ReadGridProps) {
@@ -101,7 +120,12 @@ function ReadGrid({ viewType }: ReadGridProps) {
       defaultViewType={viewType}
     >
       <Workspace>
-        <ReadDisplay />
+        <GridView
+          table={ReadTable}
+          list={ReadList}
+          cards={ReadCards}
+          board={ReadBoard}
+        />
       </Workspace>
     </FilterGridProvider>
   );
@@ -187,19 +211,48 @@ function BulkAction() {
   );
 }
 
-function PagedDisplay() {
-  const viewType = useGridViewType();
-  if (viewType === "list") {
-    return (
-      <CardList
-        titleField="title"
-        badgeField="status"
-        selectionActions={<BulkAction />}
-      />
-    );
+declare global {
+  interface Window {
+    titleDraws?: number;
   }
+}
+
+// Counts how often a title is drawn, so a test can see which rows one tick draws again.
+function CountedTitle({ row }: CountedTitleProps) {
+  useEffect(() => {
+    window.titleDraws = (window.titleDraws ?? 0) + 1;
+  });
+  return <bdi>{String(row.title)}</bdi>;
+}
+
+const COUNTED_CELLS: GridCells = {
+  title: (_value, row) => <CountedTitle row={row} />,
+};
+
+function PagedCards() {
   return (
-    <DataGrid.Root>
+    <CardList
+      titleField="title"
+      badgeField="status"
+      cells={COUNTED_CELLS}
+      selectionActions={<BulkAction />}
+    />
+  );
+}
+
+function PagedList() {
+  return (
+    <RowList
+      titleField="title"
+      cells={COUNTED_CELLS}
+      selectionActions={<BulkAction />}
+    />
+  );
+}
+
+function PagedTable() {
+  return (
+    <DataGrid.Root cells={COUNTED_CELLS}>
       <DataGrid.Toolbar>
         <DataGrid.Status />
         <DataGrid.Selection>
@@ -238,7 +291,7 @@ function PagedGrid({ viewType }: ReadGridProps) {
     >
       <Workspace>
         <div className="harness-paged">
-          <PagedDisplay />
+          <GridView table={PagedTable} list={PagedList} cards={PagedCards} />
         </div>
       </Workspace>
     </FilterGridProvider>
@@ -250,16 +303,11 @@ function Harness() {
   if (scenario === "edit") {
     return <EditGrid />;
   }
-  if (scenario === "paged-list") {
-    return <PagedGrid viewType="list" />;
-  }
-  if (scenario === "paged-table") {
-    return <PagedGrid viewType="table" />;
-  }
-  if (scenario === "list" || scenario === "board") {
-    return <ReadGrid viewType={scenario} />;
-  }
-  return <ReadGrid viewType="table" />;
+  const [paged, viewType] = scenario.startsWith("paged-")
+    ? [true, scenario.slice("paged-".length)]
+    : [false, scenario];
+  const shown = isGridViewType(viewType) ? viewType : "table";
+  return paged ? <PagedGrid viewType={shown} /> : <ReadGrid viewType={shown} />;
 }
 
 const root = document.getElementById("root");

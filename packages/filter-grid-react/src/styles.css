@@ -857,7 +857,12 @@
 }
 
 :where(.fg-list-row)
-  :where(.fg-row-check, .fg-row-actions, .fg-list-end :is(a, button)) {
+  :where(
+    .fg-row-check,
+    .fg-row-actions,
+    .fg-list-end
+      :is(a, button, input, select, textarea, summary, [role="button"], [title])
+  ) {
   position: relative;
   z-index: 1;
 }

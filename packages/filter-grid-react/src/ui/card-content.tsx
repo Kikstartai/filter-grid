@@ -24,6 +24,13 @@ export interface GridCardProps {
 
 export type GridCard = ComponentType<GridCardProps>;
 
+export function useIsBlank(): (field: BaseFieldDef, row: GridRow) => boolean {
+  const format = useFormat();
+  const view = useValueFormat();
+  return (field, row) =>
+    !formatCell(format, field, getFieldValue(field, row), view);
+}
+
 interface CardValueProps {
   field: BaseFieldDef;
   row: GridRow;
@@ -48,11 +55,8 @@ interface CardDetailsProps {
 }
 
 export function CardDetails({ row, fields, cells }: CardDetailsProps) {
-  const format = useFormat();
-  const view = useValueFormat();
-  const shown = fields.filter((field) =>
-    formatCell(format, field, getFieldValue(field, row), view),
-  );
+  const isBlank = useIsBlank();
+  const shown = fields.filter((field) => !isBlank(field, row));
   if (shown.length === 0) {
     return null;
   }

@@ -3,16 +3,21 @@
 import { useState } from "react";
 
 import type { GridRow } from "@kikstart/filter-grid";
-import { useGridViewType } from "@kikstart/filter-grid-react";
 import {
   EditableDataGrid,
   EditableRowPanel,
   EditButton,
 } from "@kikstart/filter-grid-react/edit";
-import { DataGrid, RowPanelLayout } from "@kikstart/filter-grid-react/ui";
+import {
+  DataGrid,
+  GridView,
+  RowList,
+  RowPanelLayout,
+} from "@kikstart/filter-grid-react/ui";
 import { Button } from "@ui-sdk/react/button";
 import { MenuItem } from "@ui-sdk/react/menu";
 
+import { CardDefProvider } from "@/lib/demo-card";
 import { DemoCardList } from "@/lib/demo-card-list";
 
 import { EDITING_GRID_DEF } from "../editing-grid-def";
@@ -83,27 +88,22 @@ function TaskGrid() {
   );
 }
 
-export function EditingViewTypes() {
-  return (
-    <EditableRowPanel titleField="title" body={EditingPanelBody}>
-      <RowPanelLayout>
-        <EditingViewType />
-      </RowPanelLayout>
-    </EditableRowPanel>
-  );
+function TaskList() {
+  return <RowList titleField="title" endFields={["status", "owner"]} />;
 }
 
-function EditingViewType() {
-  const viewType = useGridViewType();
-  if (viewType === "list") {
-    return (
-      <DemoCardList
-        def={EDITING_GRID_DEF}
-        titleField="title"
-        card={EditingCard}
-        maxColumns={2}
-      />
-    );
-  }
-  return <TaskGrid />;
+function TaskCards() {
+  return <DemoCardList titleField="title" card={EditingCard} maxColumns={2} />;
+}
+
+export function EditingViewTypes() {
+  return (
+    <CardDefProvider def={EDITING_GRID_DEF}>
+      <EditableRowPanel titleField="title" body={EditingPanelBody}>
+        <RowPanelLayout>
+          <GridView table={TaskGrid} list={TaskList} cards={TaskCards} />
+        </RowPanelLayout>
+      </EditableRowPanel>
+    </CardDefProvider>
+  );
 }

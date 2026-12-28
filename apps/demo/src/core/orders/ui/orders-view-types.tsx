@@ -1,15 +1,17 @@
 "use client";
 
-import { useGridViewType } from "@kikstart/filter-grid-react";
 import {
   DataGrid,
   FilterBar,
   FilterSidebar,
   FilterSidebarLayout,
   FilterSidebarToggle,
+  GridView,
+  RowList,
   RowPanel,
   RowPanelLayout,
   StatusBoard,
+  type GridViewProps,
 } from "@kikstart/filter-grid-react/ui";
 
 import { CardDefProvider } from "@/lib/demo-card";
@@ -36,14 +38,26 @@ export function OrdersFilterSidebar() {
   );
 }
 
-export function OrdersCardList() {
+export function OrdersList() {
   return (
-    <DemoCardList
-      def={ORDERS_GRID_DEF}
-      titleField="order_number"
-      card={OrderCard}
+    <RowList
+      titleField="customer_name"
+      endFields={["order_number", "status_code", "total"]}
+      cells={ORDERS_CELLS}
       selectionActions={<BulkAction def={ORDERS_GRID_DEF} />}
     />
+  );
+}
+
+export function OrdersCards() {
+  return (
+    <CardDefProvider def={ORDERS_GRID_DEF}>
+      <DemoCardList
+        titleField="order_number"
+        card={OrderCard}
+        selectionActions={<BulkAction def={ORDERS_GRID_DEF} />}
+      />
+    </CardDefProvider>
   );
 }
 
@@ -55,9 +69,21 @@ export function OrdersBoard() {
   );
 }
 
-export function OrdersGrid() {
-  return <DataGrid cells={ORDERS_CELLS} />;
+function OrdersTable() {
+  return (
+    <DemoGrid
+      def={ORDERS_GRID_DEF}
+      labelField="order_number"
+      cells={ORDERS_CELLS}
+    />
+  );
 }
+
+const ORDERS_VIEWS = {
+  list: OrdersList,
+  cards: OrdersCards,
+  board: OrdersBoard,
+} satisfies GridViewProps;
 
 export function OrdersViewTypes() {
   return (
@@ -68,25 +94,16 @@ export function OrdersViewTypes() {
       footer={(row) => <OrdersRowFooter row={row} />}
     >
       <RowPanelLayout>
-        <OrdersViewType />
+        <GridView {...ORDERS_VIEWS} table={OrdersTable} />
       </RowPanelLayout>
     </RowPanel>
   );
 }
 
-function OrdersViewType() {
-  const viewType = useGridViewType();
-  if (viewType === "list") {
-    return <OrdersCardList />;
-  }
-  if (viewType === "board") {
-    return <OrdersBoard />;
-  }
-  return (
-    <DemoGrid
-      def={ORDERS_GRID_DEF}
-      labelField="order_number"
-      cells={ORDERS_CELLS}
-    />
-  );
+function PlainOrdersTable() {
+  return <DataGrid cells={ORDERS_CELLS} />;
+}
+
+export function OrdersGrid() {
+  return <GridView {...ORDERS_VIEWS} table={PlainOrdersTable} />;
 }

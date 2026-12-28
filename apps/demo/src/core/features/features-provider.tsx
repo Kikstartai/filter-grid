@@ -2,15 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 
-import {
-  FilterGridProvider,
-  useGridViewType,
-} from "@kikstart/filter-grid-react";
+import { FilterGridProvider } from "@kikstart/filter-grid-react";
+import { GridView } from "@kikstart/filter-grid-react/ui";
 
+import { CardDefProvider } from "@/lib/demo-card";
 import { DemoGrid } from "@/lib/demo-grid";
 
 import { listTaskRows, TASK_TRANSITIONS } from "../tasks/tasks-grid-def";
-import { TaskBoard, TaskCardList } from "../tasks/ui/tasks-view-types";
+import { TASK_VIEWS } from "../tasks/ui/tasks-view-types";
 import { FEATURES_CELLS } from "./features-cells";
 import { FEATURES_GRID_DEF } from "./features-grid-def";
 
@@ -35,14 +34,7 @@ export function FeaturesQueryProvider({
   );
 }
 
-export function FeaturesView() {
-  const viewType = useGridViewType();
-  if (viewType === "list") {
-    return <TaskCardList def={FEATURES_GRID_DEF} cells={FEATURES_CELLS} />;
-  }
-  if (viewType === "board") {
-    return <TaskBoard def={FEATURES_GRID_DEF} />;
-  }
+function FeaturesTable() {
   return (
     <DemoGrid
       def={FEATURES_GRID_DEF}
@@ -50,5 +42,13 @@ export function FeaturesView() {
       rowNumbers
       cells={FEATURES_CELLS}
     />
+  );
+}
+
+export function FeaturesView() {
+  return (
+    <CardDefProvider def={FEATURES_GRID_DEF}>
+      <GridView {...TASK_VIEWS} table={FeaturesTable} />
+    </CardDefProvider>
   );
 }

@@ -13,17 +13,14 @@ import {
   SearchFilter,
   SortMenu,
   ViewTypeSwitch,
-  type ViewTypeOption,
 } from "@kikstart/filter-grid-react/ui";
 
 import { GridTools } from "./demo-grid";
 import { PhoneDefaultViewType, savePickedViewType } from "./phone-view-type";
-import { VIEW_TYPES } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
   filters?: "pills" | "sidebar";
-  viewTypes?: ViewTypeOption[];
   phoneViewType?: GridViewType | null;
   gridTools?: boolean;
   children: ReactNode;
@@ -84,25 +81,18 @@ function WorkspaceFilters({
 
 export function WorkspaceParts({
   filters = "pills",
-  viewTypes = VIEW_TYPES,
-  phoneViewType = "list",
+  phoneViewType = "cards",
   gridTools = true,
   children,
 }: WorkspacePartsProps) {
-  const phoneDefault = viewTypes.some(
-    (option) => option.viewType === phoneViewType,
-  )
-    ? phoneViewType
-    : null;
   return (
     <>
-      {phoneDefault ? <PhoneDefaultViewType viewType={phoneDefault} /> : null}
+      {phoneViewType ? <PhoneDefaultViewType viewType={phoneViewType} /> : null}
       <div className="workspace-tools">
         <span className="workspace-spacer" />
         <SavedViews />
         <ViewTypeSwitch
-          viewTypes={viewTypes}
-          onViewTypeChange={phoneDefault ? savePickedViewType : undefined}
+          onViewTypeChange={phoneViewType ? savePickedViewType : undefined}
         />
       </div>
       <div className="workspace-body">

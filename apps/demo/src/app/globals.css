@@ -924,6 +924,12 @@ pre {
   font-weight: 600;
 }
 
+.catalog-card-swatch[data-small] {
+  inline-size: 24px;
+  block-size: 24px;
+  font-size: 12px;
+}
+
 .catalog-card-swatch[data-category="fruit"] {
   background: color-mix(in oklab, var(--brand) 22%, transparent);
 }

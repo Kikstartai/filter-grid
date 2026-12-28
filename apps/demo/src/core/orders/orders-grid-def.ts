@@ -202,6 +202,7 @@ export const ORDERS_GRID_DEF = {
   defaultSort: [{ field: "created_at", direction: "desc" }],
   yearStart: 3,
   laneField: "status_code",
+  viewTypes: ["table", "list", "cards", "board"],
   reorderField: "rank",
   totalFields: ["total", "item_count"],
   searchFields: ["customer_name", "order_number"],

@@ -12,6 +12,7 @@ const CATEGORIES: FieldOption[] = [
 
 export const STOREFRONT_GRID_DEF: BaseGridDef = {
   id: "storefront",
+  viewTypes: ["cards"],
   sorts: ["name", "price"],
   fields: [
     { key: "name", label: "Product", type: "text" },

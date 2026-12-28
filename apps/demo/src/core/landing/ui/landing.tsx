@@ -24,9 +24,9 @@ export function LandingHero() {
   return (
     <header className="landing-hero">
       <p className="landing-kicker">{PACKAGE_NAME}</p>
-      <h1>A data grid with filters, in table, list and board</h1>
+      <h1>A data grid with filters, in table, list, cards and board</h1>
       <p className="landing-lead">
-        A composable grid, its filters and three view types around one query,
+        A composable grid, its filters and four view types around one query,
         built on UI SDK. Give it rows, or your own functions: the orders grid
         here reads 620,000 rows in Postgres through GET routes over Drizzle.
       </p>

@@ -1,6 +1,10 @@
 "use client";
 
-import { getField, type BaseFieldDef } from "@kikstart/filter-grid";
+import {
+  getField,
+  type BaseFieldDef,
+  type GridRow,
+} from "@kikstart/filter-grid";
 import { formatCell } from "@kikstart/filter-grid/messages";
 import { useFormat, useValueFormat } from "@kikstart/filter-grid-react";
 import type { GridCardProps } from "@kikstart/filter-grid-react/ui";
@@ -19,19 +23,30 @@ const CATEGORY = getCatalogField("category");
 const PRICE = getCatalogField("price");
 const STOCK = getCatalogField("stock");
 
+interface CatalogSwatchProps {
+  row: GridRow;
+  small?: boolean;
+}
+
+export function CatalogSwatch({ row, small }: CatalogSwatchProps) {
+  return (
+    <span
+      className="catalog-card-swatch"
+      data-category={String(row.category)}
+      data-small={small ? "" : undefined}
+      aria-hidden
+    >
+      {String(row.name ?? "").slice(0, 1)}
+    </span>
+  );
+}
+
 export function CatalogCard({ row, title }: GridCardProps) {
   const format = useFormat();
   const view = useValueFormat();
-  const name = String(row.name ?? "");
   return (
     <div className="catalog-card" data-catalog-card={String(row.id)}>
-      <span
-        className="catalog-card-swatch"
-        data-category={String(row.category)}
-        aria-hidden
-      >
-        {name.slice(0, 1)}
-      </span>
+      <CatalogSwatch row={row} />
       <div className="catalog-card-text">
         <p className="catalog-card-name">{title}</p>
         <p className="catalog-card-meta">

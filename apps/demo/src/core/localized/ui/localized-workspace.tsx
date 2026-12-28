@@ -10,12 +10,7 @@ import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import { TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
-import {
-  LANGUAGES,
-  listViewTypes,
-  localizeTasksDef,
-  type Language,
-} from "../languages";
+import { LANGUAGES, localizeTasksDef, type Language } from "../languages";
 import {
   LocalizedDocument,
   LocalizedQueryProvider,
@@ -46,7 +41,7 @@ async function LocalizedGrid({
       <WorkspaceHead title={language.title}>
         <LanguageNav language={language} />
       </WorkspaceHead>
-      <WorkspaceParts viewTypes={listViewTypes(language)}>
+      <WorkspaceParts>
         <LocalizedViewTypes def={def} />
       </WorkspaceParts>
     </LocalizedQueryProvider>

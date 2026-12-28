@@ -14,9 +14,10 @@ import { SiteBrand } from "@/lib/site-brand";
 import { OrdersQueryProvider } from "../orders-provider";
 import {
   OrdersBoard,
-  OrdersCardList,
+  OrdersCards,
   OrdersFilterBar,
   OrdersFilterSidebar,
+  OrdersList,
 } from "./orders-view-types";
 import { QueryReadout } from "./query-readout";
 
@@ -27,7 +28,8 @@ const PARTS: Record<PartName, ComponentType> = {
   count: CountDisplay,
   total: TotalFooter,
   grid: DataGrid,
-  list: OrdersCardList,
+  list: OrdersList,
+  cards: OrdersCards,
   board: OrdersBoard,
 };
 

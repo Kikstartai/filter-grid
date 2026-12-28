@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 
 import {
-  GRID_VIEW_TYPES,
   getViewTypeUrlName,
+  isGridViewType,
   type GridViewType,
 } from "@kikstart/filter-grid";
 import { useFilterGridActions } from "@kikstart/filter-grid-react";
@@ -21,10 +21,6 @@ function readPicked(): unknown {
   } catch {
     return null;
   }
-}
-
-function isGridViewType(value: unknown): value is GridViewType {
-  return GRID_VIEW_TYPES.some((viewType) => viewType === value);
 }
 
 // A view type the user picks is remembered, because Table is the default and leaves no `view-type` in the URL to say it was chosen.

@@ -1,15 +1,7 @@
-import type { ViewTypeOption } from "@kikstart/filter-grid-react/ui";
-
 export const KIKSTART_URL = "https://kikstart.ai";
 export const REPO_URL = "https://github.com/Kikstartai/filter-grid";
 export const PACKAGE_NAME = "@kikstart/filter-grid";
 export const INSTALL_LINE = `npm install ${PACKAGE_NAME} ${PACKAGE_NAME}-react @ui-sdk/core@beta @ui-sdk/react@beta`;
-
-export const VIEW_TYPES: ViewTypeOption[] = [
-  { viewType: "table", label: "Table" },
-  { viewType: "list", label: "List" },
-  { viewType: "board", label: "Board" },
-];
 
 interface DemoLink {
   href: string;
@@ -26,7 +18,12 @@ export const DEMO_LINKS: DemoLink[] = [
   {
     href: "/orders?view-type=list",
     label: "List",
-    note: "the same query as a virtualised card list",
+    note: "the same query as a plain list, one line per order",
+  },
+  {
+    href: "/orders?view-type=cards",
+    label: "Cards",
+    note: "the same query as virtualised cards, one to four per line",
   },
   {
     href: "/orders?view-type=board",
@@ -88,6 +85,7 @@ export const PART_NAMES = [
   "total",
   "grid",
   "list",
+  "cards",
   "board",
 ] as const;
 

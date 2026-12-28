@@ -1,5 +1,4 @@
 import type { BaseGridDef } from "@kikstart/filter-grid";
-import type { ViewTypeOption } from "@kikstart/filter-grid-react/ui";
 
 import { TASKS_GRID_DEF } from "../tasks/tasks-grid-def";
 
@@ -13,7 +12,6 @@ export interface Language {
   name: string;
   title: string;
   languagesLabel: string;
-  viewTypes: Record<ViewTypeOption["viewType"], string>;
   fields: Record<string, string>;
   options: Record<string, Record<string, string>>;
   views: Record<string, string>;
@@ -25,7 +23,6 @@ const ENGLISH: Language = {
   name: "English",
   title: "Tasks, localized",
   languagesLabel: "Language",
-  viewTypes: { table: "Table", list: "List", board: "Board" },
   fields: {},
   options: {},
   views: {},
@@ -37,7 +34,6 @@ const AFRIKAANS: Language = {
   name: "Afrikaans",
   title: "Take, gelokaliseer",
   languagesLabel: "Taal",
-  viewTypes: { table: "Tabel", list: "Lys", board: "Bord" },
   fields: {
     number: "Taak",
     title: "Titel",
@@ -86,14 +82,6 @@ export const LANGUAGES: Language[] = [ENGLISH, AFRIKAANS];
 
 export function getLanguage(code: string): Language | null {
   return LANGUAGES.find((language) => language.code === code) ?? null;
-}
-
-export function listViewTypes(language: Language): ViewTypeOption[] {
-  return [
-    { viewType: "table", label: language.viewTypes.table },
-    { viewType: "list", label: language.viewTypes.list },
-    { viewType: "board", label: language.viewTypes.board },
-  ];
 }
 
 export function localizeTasksDef(language: Language): BaseGridDef {

@@ -1,12 +1,15 @@
 "use client";
 
-import type { BaseGridDef } from "@kikstart/filter-grid";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
-import { useGridViewType } from "@kikstart/filter-grid-react";
-import { StatusBoard, type GridCells } from "@kikstart/filter-grid-react/ui";
+import {
+  GridView,
+  RowList,
+  StatusBoard,
+  type GridViewProps,
+} from "@kikstart/filter-grid-react/ui";
 
-import { CardDefProvider } from "@/lib/demo-card";
+import { CardDefProvider, useCardDef } from "@/lib/demo-card";
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
 import { createDemoRowFeatures } from "@/lib/demo-row-features";
@@ -14,57 +17,81 @@ import { createDemoRowFeatures } from "@/lib/demo-row-features";
 import { TASKS_GRID_DEF } from "../tasks-grid-def";
 import { TaskCard } from "./task-card";
 
-interface TaskCardListProps {
-  def: BaseGridDef;
-  cells?: GridCells;
+interface NotedProps {
+  note: string;
+  children: ReactNode;
 }
 
-interface TaskBoardProps {
-  def: BaseGridDef;
-}
-
-export function TaskCardList({ def, cells }: TaskCardListProps) {
-  const [note, setNote] = useState("");
-  const features = createDemoRowFeatures(def, "title", setNote);
+function Noted({ note, children }: NotedProps) {
   return (
     <div className="demo-layout">
       <output className="grid-note" data-grid-note>
         {note}
       </output>
+      {children}
+    </div>
+  );
+}
+
+function useTaskFeatures() {
+  const [note, setNote] = useState("");
+  return {
+    note,
+    features: createDemoRowFeatures(useCardDef(), "title", setNote),
+  };
+}
+
+function TaskList() {
+  const { note, features } = useTaskFeatures();
+  return (
+    <Noted note={note}>
+      <RowList
+        {...features}
+        titleField="title"
+        endFields={["status", "priority", "due_at"]}
+      />
+    </Noted>
+  );
+}
+
+function TaskCards() {
+  const { note, features } = useTaskFeatures();
+  return (
+    <Noted note={note}>
       <DemoCardList
         {...features}
-        def={def}
         titleField="title"
         card={TaskCard}
         maxColumns={2}
-        cells={cells}
       />
-    </div>
+    </Noted>
   );
 }
 
-export function TaskBoard({ def }: TaskBoardProps) {
-  const [note, setNote] = useState("");
-  const features = createDemoRowFeatures(def, "title", setNote);
+function TaskBoard() {
+  const { note, features } = useTaskFeatures();
   return (
-    <div className="demo-layout">
-      <output className="grid-note" data-grid-note>
-        {note}
-      </output>
-      <CardDefProvider def={def}>
-        <StatusBoard {...features} titleField="title" card={TaskCard} />
-      </CardDefProvider>
-    </div>
+    <Noted note={note}>
+      <StatusBoard {...features} titleField="title" card={TaskCard} />
+    </Noted>
   );
+}
+
+// The views every grid of tasks shares; each page brings its own table.
+export const TASK_VIEWS = {
+  list: TaskList,
+  cards: TaskCards,
+  board: TaskBoard,
+} satisfies GridViewProps;
+
+function TaskTable() {
+  return <DemoGrid def={TASKS_GRID_DEF} labelField="title" rowNumbers />;
 }
 
 export function TasksViewTypes() {
-  const viewType = useGridViewType();
-  if (viewType === "list") {
-    return <TaskCardList def={TASKS_GRID_DEF} />;
-  }
-  if (viewType === "board") {
-    return <TaskBoard def={TASKS_GRID_DEF} />;
-  }
-  return <DemoGrid def={TASKS_GRID_DEF} labelField="title" rowNumbers />;
+  return (
+    <CardDefProvider def={TASKS_GRID_DEF}>
+      <GridView {...TASK_VIEWS} table={TaskTable} />
+    </CardDefProvider>
+  );
 }

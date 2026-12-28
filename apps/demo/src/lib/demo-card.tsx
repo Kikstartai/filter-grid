@@ -23,9 +23,16 @@ export function CardDefProvider({ def, children }: CardDefProviderProps) {
   return <CardDefContext value={def}>{children}</CardDefContext>;
 }
 
-function useCardField(key: string): BaseFieldDef {
+export function useCardDef(): BaseGridDef {
   const def = use(CardDefContext);
-  const field = def ? getField(def, key) : undefined;
+  if (!def) {
+    throw new Error("A card is drawn inside a CardDefProvider");
+  }
+  return def;
+}
+
+function useCardField(key: string): BaseFieldDef {
+  const field = getField(useCardDef(), key);
   if (!field) {
     throw new Error(`The card's grid has no ${key} field`);
   }

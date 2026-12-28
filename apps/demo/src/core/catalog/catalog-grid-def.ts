@@ -29,6 +29,7 @@ export const CATALOG_FORMAT = {
 
 export const CATALOG_GRID_DEF: BaseGridDef = {
   id: "catalog",
+  viewTypes: ["table", "list", "cards"],
   defaultSort: [{ field: "name", direction: "asc" }],
   filters: ["category"],
   sorts: ["name", "category", "price", "stock"],

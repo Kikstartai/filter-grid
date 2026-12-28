@@ -49,6 +49,7 @@ const SUBJECTS = [
 
 export const EDITING_GRID_DEF: BaseGridDef = {
   id: "editing",
+  viewTypes: ["table", "list", "cards"],
   defaultSort: [{ field: "number", direction: "asc" }],
   totalFields: ["budget"],
   searchFields: ["title", "owner"],

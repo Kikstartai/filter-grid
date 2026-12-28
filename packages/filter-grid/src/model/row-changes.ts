@@ -61,7 +61,7 @@ export function createRowChangeActions(
 
   const clearUnheld = (selected: string[]) => {
     const held = new Set(listHeld());
-    if (selected.some((id) => !held.has(id))) {
+    if (selected.some((id) => selection.isSelected(id) && !held.has(id))) {
       selection.clear();
     }
   };
@@ -73,17 +73,22 @@ export function createRowChangeActions(
     }
   };
 
-  // A grouped table and a board keep their selection through the reload, so a row known to be gone clears it here.
-  const clearPicked = (keys: string[]) => {
-    if (selection.get().ids.some((id) => keys.includes(id))) {
-      selection.clear();
-    }
+  // A saved row may hold only some fields, and one without a filtered field says nothing about whether it still matches.
+  const leavesQuery = (row: GridRow) => {
+    const current = query.getQuery();
+    return (
+      current.filters.every(({ field }) => field in row) &&
+      !source.matchesRow(current, row)
+    );
   };
 
-  // A grouped table and a board hold their own rows, so they read them again rather than patch them.
-  const change = (patch: () => void) => {
+  // A grouped table and a board hold their own rows, so they read them again rather than patch them, and keep their selection unless one of its rows is known to be gone.
+  const change = (patch: () => void, listGone: () => string[]) => {
     if (board.get() || groups.get()) {
       reload();
+      if (listGone().some((id) => selection.get().ids.includes(id))) {
+        selection.clear();
+      }
       return;
     }
     const selected = listHeldSelected();
@@ -95,18 +100,18 @@ export function createRowChangeActions(
   return {
     refresh: () => unlessEditing(reload),
     patchRows: (saved) =>
-      unlessEditing(() => {
-        change(() => patchSavedRows(def, source, rows, saved));
-        clearPicked(
-          saved
-            .filter((row) => !source.matchesRow(query.getQuery(), row))
-            .map((row) => readRowKey(def, row)),
-        );
-      }),
+      unlessEditing(() =>
+        change(
+          () => patchSavedRows(def, source, rows, saved),
+          () => saved.filter(leavesQuery).map((row) => readRowKey(def, row)),
+        ),
+      ),
     removeRows: (keys) =>
-      unlessEditing(() => {
-        change(() => rows.removeRows(keys));
-        clearPicked(keys);
-      }),
+      unlessEditing(() =>
+        change(
+          () => rows.removeRows(keys),
+          () => keys,
+        ),
+      ),
   };
 }

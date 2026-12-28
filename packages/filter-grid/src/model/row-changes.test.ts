@@ -199,10 +199,24 @@ for (const [path, holdsAllRows] of [
         actions.patchRows([row]);
         await flush();
         expect(stores.selection.get().ids).toEqual(["a"]);
+        actions.patchRows([{ id: "a", name: "a" }]);
+        await flush();
+        expect(stores.selection.get().ids).toEqual(["a"]);
         actions.patchRows([{ ...row, status: "done" }]);
         await flush();
         expect(stores.selection.get().ids).toEqual([]);
       }
+    });
+
+    test("a refresh leaves alone what was selected after it started", async () => {
+      const { memory, actions, stores } = await mount(holdsAllRows);
+      pick(stores.selection, "b");
+      await memory.deleteRows(["b"]);
+      actions.refresh();
+      stores.selection.clear();
+      pick(stores.selection, "a");
+      await flush();
+      expect(stores.selection.get().ids).toEqual(["a"]);
     });
 
     test("while everything matching is selected, removing a held row clears the selection and one never read does not", async () => {
@@ -278,6 +292,7 @@ for (const [path, holdsAllRows] of [
 
     test("while Edit mode is on every action waits, and one refresh runs when Edit mode ends", async () => {
       const { memory, calls, actions, stores } = await mount(holdsAllRows);
+      pick(stores.selection, "b");
       stores.query.setEdit(true);
       expect(stores.query.getEdit()).toBe(true);
       const saved = await memory.writeRows([
@@ -290,9 +305,11 @@ for (const [path, holdsAllRows] of [
       await flush();
       expect(calls).toEqual(listNoCalls());
       expect(names(stores.rows.getState().rows)).toEqual(["a", "b", "c", "d"]);
+      expect(stores.selection.get().ids).toEqual(["b"]);
       stores.query.setEdit(false);
       await flush();
       expect(calls).toEqual(refreshed);
+      expect(stores.selection.get().ids).toEqual([]);
       expect(
         stores.rows.getState().rows.map((row) => [row.name, row.points]),
       ).toEqual([

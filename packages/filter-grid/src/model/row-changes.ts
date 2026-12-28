@@ -91,6 +91,11 @@ export function createRowChangeActions(
         change(() => patchSavedRows(def, source, rows, saved)),
       ),
     removeRows: (keys) =>
-      unlessEditing(() => change(() => rows.removeRows(keys))),
+      unlessEditing(() => {
+        change(() => rows.removeRows(keys));
+        if (selection.get().ids.some((id) => keys.includes(id))) {
+          selection.clear();
+        }
+      }),
   };
 }

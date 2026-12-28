@@ -185,6 +185,19 @@ for (const [path, holdsAllRows] of [
       expect(stores.selection.get().allMatching).toBe(true);
     });
 
+    test("removeRows clears a selection holding a removed row in every view", async () => {
+      for (const reader of ["rows", "groups", "board"] as const) {
+        const { actions, stores } = await mount(holdsAllRows, reader);
+        stores.selection.change(["a", "b"], 4);
+        actions.removeRows(["c"]);
+        await flush();
+        expect(stores.selection.get().ids).toEqual(["a", "b"]);
+        actions.removeRows(["b"]);
+        await flush();
+        expect(stores.selection.get().ids).toEqual([]);
+      }
+    });
+
     test("patchRows replaces the held rows in place by key and reads only the summaries", async () => {
       const { memory, calls, actions, stores } = await mount(holdsAllRows);
       const saved = await memory.writeRows([

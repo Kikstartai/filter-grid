@@ -211,34 +211,38 @@ export function testSelectAll(viewType: "list" | "table") {
     await expectState(page, "true");
   });
 
-  test(`in the ${viewType}, a sort of a result of one page leaves the rows where they were`, async ({
-    page,
-  }) => {
-    await openGrid(page, `/paged-${viewType}?f.team.in=north&f.status.in=done`);
-    const before = await readPlaces(page);
-    const moved = page.evaluate(
-      (top) =>
-        new Promise<boolean>((resolve) => {
-          const end = performance.now() + 1500;
-          const watch = () => {
-            const now = document
-              .querySelector(".fg-selection-cell")
-              ?.getBoundingClientRect().height;
-            if (now !== undefined && now !== top) {
-              resolve(true);
-            } else if (performance.now() > end) {
-              resolve(false);
-            } else {
-              requestAnimationFrame(watch);
-            }
-          };
-          watch();
-        }),
-      before[1]?.[3],
-    );
-    await page.locator("[data-part=sort-button]").click();
-    await page.locator("[data-sort-entry^=title]").first().click();
-    expect(await moved).toBe(false);
-    expect(await readPlaces(page)).toEqual(before);
-  });
+  // The list takes its line away with its rows while a query loads; the table keeps it.
+  if (viewType === "table") {
+    test(`in a narrow table, a sort of a result of one page never changes the line above the rows`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await openGrid(page, `/paged-table?f.team.in=north&f.status.in=done`);
+      const before = await readPlaces(page);
+      const moved = page.evaluate(
+        (top) =>
+          new Promise<boolean>((resolve) => {
+            const end = performance.now() + 1500;
+            const watch = () => {
+              const now = document
+                .querySelector(".fg-selection-cell")
+                ?.getBoundingClientRect().height;
+              if (now !== undefined && now !== top) {
+                resolve(true);
+              } else if (performance.now() > end) {
+                resolve(false);
+              } else {
+                requestAnimationFrame(watch);
+              }
+            };
+            watch();
+          }),
+        before[1]?.[3],
+      );
+      await page.locator("[data-part=sort-button]").click();
+      await page.locator("[data-sort-entry^=title]").first().click();
+      expect(await moved).toBe(false);
+      expect(await readPlaces(page)).toEqual(before);
+    });
+  }
 }

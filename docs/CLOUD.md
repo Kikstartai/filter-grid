@@ -1,6 +1,6 @@
 # Cloud sessions
 
-Claude Code can work on this repository in a cloud VM. It has no database, so write the code there and run `test:db` and `e2e` on a local machine before merging. `typecheck`, `lint`, `test` and `test:browser` need no database.
+Claude Code can work on this repository in a cloud VM. It has no database, so write the code there and, when a change could break them, run `test:db` and `e2e` on a local machine before merging. `typecheck`, `lint`, `test` and `test:browser` need no database.
 
 ## Packages
 
@@ -11,6 +11,10 @@ bun 1.3.4 could not install packages through the cloud's proxy ([oven-sh/bun#255
 ## Browser tests
 
 `test:browser` uses the Chrome already on the VM, through the `CHROME_PATH` variable the VM sets, so it needs no browser download. If `CHROME_PATH` is not set, it uses the browser Playwright installed.
+
+## Branches
+
+The cloud's proxy refuses to delete a branch on GitHub. Do not try; a merged branch can stay, so do not ask the user to delete it.
 
 ## Database
 

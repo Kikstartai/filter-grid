@@ -211,11 +211,23 @@ function PagedDisplay() {
   );
 }
 
-// Pages from a source, so there are more matching rows than loaded ones.
-function PagedGrid({ viewType }: ReadGridProps) {
-  const [source] = useState(() =>
-    createMemorySource(HARNESS_GRID_DEF, listHarnessRows(PAGED_ROW_COUNT)),
+// Pages from a source that takes a moment, so there are more matching rows than loaded ones and each load shows.
+function createPagedSource(): MemoryFunctions {
+  const memory = createMemorySource(
+    HARNESS_GRID_DEF,
+    listHarnessRows(PAGED_ROW_COUNT),
   );
+  return {
+    ...memory,
+    getRows: async (request, signal) => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return memory.getRows(request, signal);
+    },
+  };
+}
+
+function PagedGrid({ viewType }: ReadGridProps) {
+  const [source] = useState(createPagedSource);
   return (
     <FilterGridProvider
       locale="en-US"

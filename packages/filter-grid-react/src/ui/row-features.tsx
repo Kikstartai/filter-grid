@@ -13,7 +13,7 @@ import {
   usePrimitive,
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
-import { createElement, useEffect, type ReactNode } from "react";
+import { createElement, useEffect, useState, type ReactNode } from "react";
 
 import {
   canSelectMatching,
@@ -23,6 +23,7 @@ import {
   type BaseFieldDef,
   type GridRow,
   type LoadedSelection,
+  type MatchingRoom,
   type ValueFormat,
   getFieldValue,
 } from "@kikstart/filter-grid";
@@ -34,6 +35,7 @@ import { CheckIcon, MoreIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 import type { GridSelectionBinding } from "./use-grid-feed.ts";
 import { withData } from "./part-props.ts";
+import { useLatest } from "./use-latest.ts";
 import {
   rowPicker,
   type PickerStatus,
@@ -186,6 +188,16 @@ export function RowCheck({ id, checked, onPress }: RowCheckProps) {
   );
 }
 
+// A new query's rows have not said yet whether more match, so the place stays as the last answer left it.
+export function useKeepOffer(room: MatchingRoom): boolean {
+  const now = mayOfferMatching(room);
+  const [settled, setSettled] = useState(now);
+  if (room.pages !== 0 && settled !== now) {
+    setSettled(now);
+  }
+  return room.pages === 0 ? settled : now;
+}
+
 interface SelectAllCheckProps extends LoadedSelection {
   onToggle: () => void;
 }
@@ -277,28 +289,25 @@ function SelectMatchingButton({
 
 export function SelectionBarContent(props: SelectionBarProps) {
   const format = useFormat();
+  const widest = format("selected-rows", { count: props.loaded });
   return (
     <>
       <span
         className="fg-selection-count"
         role="status"
         data-matching={props.allMatching ? "" : undefined}
-        data-widest={
-          props.allMatching
-            ? undefined
-            : format("selected-rows", { count: props.loaded })
-        }
+        data-widest={widest}
       >
         <SelectionSummary {...props} />
-      </span>
-      <span className="fg-selection-offer">
-        <OfferPlace {...props} />
-        <SelectMatchingButton {...props} />
       </span>
       <Button data-selection-clear onClick={props.onClear}>
         <bdi>{format("clear-selection")}</bdi>
       </Button>
       <span className="fg-selection-actions">{props.children}</span>
+      <span className="fg-selection-offer" data-widest={widest}>
+        <OfferPlace {...props} />
+        <SelectMatchingButton {...props} />
+      </span>
     </>
   );
 }
@@ -342,6 +351,7 @@ export type PickerHandle = PrimitiveHandle<typeof rowPicker>;
 export function useRowPicker(config: RowPickerConfig): RowPicker {
   const { order, resetKey, selectionKey, onSelectionChange } = config;
   const allMatching = config.allMatching ?? false;
+  const isAllMatching = useLatest(config.isAllMatching);
   const handle = usePrimitive(rowPicker, {
     order,
     onSelectedChange: (ids: string[]) => onSelectionChange?.(ids, order.length),
@@ -354,10 +364,10 @@ export function useRowPicker(config: RowPickerConfig): RowPicker {
 
   const loaded = order.length;
   useEffect(() => {
-    if (allMatching && loaded > 0) {
+    if (allMatching && loaded > 0 && isAllMatching.current?.()) {
       handle.api.selectAll();
     }
-  }, [handle, allMatching, loaded]);
+  }, [handle, allMatching, loaded, isAllMatching]);
 
   return {
     handle,
@@ -410,6 +420,7 @@ export function PickerSelectionBar({
   children,
 }: PickerSelectionBarProps) {
   const { handle, total, allMatching, selectMatching } = picker;
+  const keepOffer = useKeepOffer({ grouped: false, hasNext, pages });
   return usePart(
     handle,
     "status",
@@ -430,7 +441,7 @@ export function PickerSelectionBar({
               loaded: total,
             })}
             loaded={total}
-            keepOffer={mayOfferMatching({ grouped: false, hasNext, pages })}
+            keepOffer={keepOffer}
             onSelectMatching={selectMatching}
             onClear={handle.api.clear}
           >

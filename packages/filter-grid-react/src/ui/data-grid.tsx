@@ -33,7 +33,6 @@ import {
   listSortableFields,
   planHeaderSortPress,
   listTotalFields,
-  mayOfferMatching,
   manualOrderAction,
   readRowKey,
   resolveKeyField,
@@ -134,6 +133,7 @@ import {
   selectionBarClass,
   SelectAllCheck,
   SelectionCell,
+  useKeepOffer,
 } from "./row-features.tsx";
 import { withData } from "./part-props.ts";
 import { rowRail, type RailView } from "@kikstart/filter-grid/ui";
@@ -1257,6 +1257,11 @@ interface GridSelectionContentProps {
 
 function GridSelectionContent({ count, children }: GridSelectionContentProps) {
   const { props, rows, entries, handle, selection } = useDataGrid();
+  const keepOffer = useKeepOffer({
+    grouped: entries !== null,
+    hasNext: props.hasNext,
+    pages: props.pages,
+  });
   return (
     <SelectionBarContent
       count={count}
@@ -1269,11 +1274,7 @@ function GridSelectionContent({ count, children }: GridSelectionContentProps) {
         loaded: rows.length,
       })}
       loaded={rows.length}
-      keepOffer={mayOfferMatching({
-        grouped: entries !== null,
-        hasNext: props.hasNext,
-        pages: props.pages,
-      })}
+      keepOffer={keepOffer}
       onSelectMatching={selection.selectMatching}
       onClear={handle.api.clearSelection}
     >
@@ -1437,11 +1438,12 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   }, [handle, selectionEpoch]);
 
   const loadedCount = rows.length;
+  const isAllMatching = useLatest(props.isAllMatching);
   useEffect(() => {
-    if (allMatching && loadedCount > 0) {
+    if (allMatching && loadedCount > 0 && isAllMatching.current?.()) {
       handle.api.selectAll();
     }
-  }, [handle, allMatching, loadedCount]);
+  }, [handle, allMatching, loadedCount, isAllMatching]);
 
   const switching = useRef<SwitchingRow | null>(null);
   const { loading } = props;

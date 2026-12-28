@@ -120,23 +120,68 @@ export function testSelectAll(viewType: "list" | "table") {
     ).toEqual([]);
   });
 
-  test(`in the ${viewType}, no selection moves the box, the line or the rows`, async ({
+  for (const width of [null, 320]) {
+    test(`in the ${viewType}, no selection moves the box, the line or the rows${width ? ` at ${width}px` : ""}`, async ({
+      page,
+    }) => {
+      if (width) {
+        await page.setViewportSize({ width, height: 812 });
+      }
+      await open(page);
+      const before = await readPlaces(page);
+      await checks(page).first().click();
+      await expect(selectedRows(page)).toHaveText("1 selected");
+      expect(await readPlaces(page)).toEqual(before);
+      await box(page).click();
+      await expect(offer(page)).toBeVisible();
+      expect(await readPlaces(page)).toEqual(before);
+      await offer(page).click();
+      await expect(page.locator("[data-selection=matching]")).toBeVisible();
+      expect(await readPlaces(page)).toEqual(before);
+      await box(page).click();
+      await expectState(page, "false");
+      expect(await readPlaces(page)).toEqual(before);
+    });
+  }
+
+  test(`leaving the ${viewType} with everything matching selected releases the selection`, async ({
     page,
   }) => {
     await open(page);
-    const before = await readPlaces(page);
-    await checks(page).first().click();
-    await expect(selectedRows(page)).toHaveText("1 selected");
-    expect(await readPlaces(page)).toEqual(before);
     await box(page).click();
-    await expect(offer(page)).toBeVisible();
-    expect(await readPlaces(page)).toEqual(before);
     await offer(page).click();
     await expect(page.locator("[data-selection=matching]")).toBeVisible();
-    expect(await readPlaces(page)).toEqual(before);
-    await box(page).click();
+    await page
+      .getByRole("radio", { name: viewType === "list" ? "Table" : "List" })
+      .click();
+    await expect(
+      page.locator(viewType === "list" ? ".fg-row" : "[data-card]").first(),
+    ).toBeVisible();
     await expectState(page, "false");
-    expect(await readPlaces(page)).toEqual(before);
+    await expect(ticked(page)).toHaveCount(0);
+  });
+
+  test(`in the ${viewType}, Tab goes through the bar in the order it is shown`, async ({
+    page,
+  }) => {
+    await open(page);
+    await box(page).click();
+    await expect(offer(page)).toBeVisible();
+    const bar = page.locator(".fg-selection");
+    const shown = await bar.locator("button").evaluateAll((buttons) =>
+      buttons
+        .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+        .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+        .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)
+        .map(({ el }) => el.textContent),
+    );
+    await bar.getByRole("button", { name: "Clear selection" }).focus();
+    const reached: (string | null)[] = [];
+    for (const _ of shown) {
+      reached.push(await page.locator(":focus").textContent());
+      await page.keyboard.press("Tab");
+    }
+    expect(reached).toEqual(shown);
   });
 
   test(`in the ${viewType}, Tab reaches the box, Space presses it, and it says off, partly on or on`, async ({
@@ -164,5 +209,36 @@ export function testSelectAll(viewType: "list" | "table") {
     );
     await box(page).press("Space");
     await expectState(page, "true");
+  });
+
+  test(`in the ${viewType}, a sort of a result of one page leaves the rows where they were`, async ({
+    page,
+  }) => {
+    await openGrid(page, `/paged-${viewType}?f.team.in=north&f.status.in=done`);
+    const before = await readPlaces(page);
+    const moved = page.evaluate(
+      (top) =>
+        new Promise<boolean>((resolve) => {
+          const end = performance.now() + 1500;
+          const watch = () => {
+            const now = document
+              .querySelector(".fg-selection-cell")
+              ?.getBoundingClientRect().height;
+            if (now !== undefined && now !== top) {
+              resolve(true);
+            } else if (performance.now() > end) {
+              resolve(false);
+            } else {
+              requestAnimationFrame(watch);
+            }
+          };
+          watch();
+        }),
+      before[1]?.[3],
+    );
+    await page.locator("[data-part=sort-button]").click();
+    await page.locator("[data-sort-entry^=title]").first().click();
+    expect(await moved).toBe(false);
+    expect(await readPlaces(page)).toEqual(before);
   });
 }

@@ -45,7 +45,10 @@ describe("the row picker's select all", () => {
   test("leaves a page loaded later unticked", () => {
     const { picker, box } = createPicker(["a", "b"]);
     picker.api.toggleAll();
+    picker.setOptions({ id: "picker", order: ["a", "b", "c", "d"] });
     expect(picker.get().selected).toEqual(["a", "b"]);
     expect(box(4)).toBe("indeterminate");
+    picker.api.toggleAll();
+    expect(picker.get().selected).toEqual(["a", "b", "c", "d"]);
   });
 });

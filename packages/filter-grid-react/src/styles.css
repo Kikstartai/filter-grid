@@ -1138,7 +1138,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  :where(.fg-selection-count[data-widest])::after {
+  :where(.fg-selection-count:not([data-matching]))::after {
     content: attr(data-widest);
     block-size: 0;
     visibility: hidden;
@@ -1151,12 +1151,13 @@
     justify-items: start;
   }
 
-  :where(.fg-selection-offer:empty),
-  :where(.fg-selection-count[data-matching]) + :where(.fg-selection-offer) {
+  :where(.fg-selection-offer:empty) {
     display: none;
   }
 
+  /* With everything matching selected the two trade lines: the sentence takes the offer's, and the offer holds the count's. */
   :where(.fg-selection-count[data-matching]) {
+    order: 2;
     flex: 1 1 100%;
     align-content: center;
     min-block-size: calc(var(--ui-spacing) * 8);
@@ -1169,6 +1170,24 @@
   :where(.fg-selection-place) {
     display: inline-flex;
     visibility: hidden;
+  }
+
+  :where(.fg-selection-count[data-matching]) ~ :where(.fg-selection-offer) {
+    order: 1;
+    flex: 0 1 auto;
+    visibility: hidden;
+  }
+
+  :where(.fg-selection-count[data-matching])
+    ~ :where(.fg-selection-offer)::before {
+    content: attr(data-widest);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.fg-selection-count[data-matching])
+    ~ :where(.fg-selection-offer)
+    > :where(*) {
+    display: none;
   }
 }
 

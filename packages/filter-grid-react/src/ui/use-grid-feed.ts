@@ -50,6 +50,8 @@ export function useRowWindow(): FeedWindow {
 
 export interface GridSelectionBinding {
   allMatching: boolean;
+  // What the store holds now: a view that replaces another mounts with the old answer, after the other has released it.
+  isAllMatching: () => boolean;
   onSelectionChange: (ids: string[], loaded: number) => void;
   onSelectMatching: (ids: string[]) => void;
   selectionKey: number;
@@ -62,6 +64,7 @@ export function useGridSelection(): GridSelectionBinding {
   useEffect(() => selection.release, [selection]);
   return {
     allMatching: state.allMatching,
+    isAllMatching: () => selection.get().allMatching,
     onSelectionChange: selection.change,
     onSelectMatching: selection.selectMatching,
     selectionKey: state.key,

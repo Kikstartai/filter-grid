@@ -393,6 +393,7 @@ export function CardList(host: CardListProps) {
     resetKey: props.resetKey,
     selectionKey: props.selectionKey,
     allMatching: props.allMatching,
+    isAllMatching: props.isAllMatching,
     onSelectionChange: props.onSelectionChange,
     onSelectMatching: props.onSelectMatching,
     onCommand: (id, command, el) =>

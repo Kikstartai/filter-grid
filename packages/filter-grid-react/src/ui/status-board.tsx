@@ -455,7 +455,8 @@ export function BoardColumns(props: BoardColumnsProps) {
         <PickerSelectionBar
           picker={picker}
           matchingCount={props.matchingCount}
-          hasNext={lanes.some((lane) => lane.hasNext)}
+          // Lanes page on their own, like groups, so every matching row is never offered here.
+          hasNext={false}
           part="board-selection"
         >
           {props.selectionActions}

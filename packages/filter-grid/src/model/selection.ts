@@ -32,6 +32,34 @@ export function canSelectMatching(offer: MatchingOffer): boolean {
   );
 }
 
+export interface MatchingRoom {
+  grouped: boolean;
+  hasNext: boolean;
+  pages?: number;
+}
+
+// Whether this query can offer every matching row at some point, so the bar keeps the offer's place before it is made and after the last page has loaded.
+export function mayOfferMatching(room: MatchingRoom): boolean {
+  return !room.grouped && (room.hasNext || (room.pages ?? 0) > 1);
+}
+
+export type SelectAllState = boolean | "indeterminate";
+
+export interface LoadedSelection {
+  selected: number;
+  loaded: number;
+  allMatching: boolean;
+}
+
+// Everything matching covers a page that has just loaded, before the view has ticked its rows.
+export function readSelectAll(selection: LoadedSelection): SelectAllState {
+  const { selected, loaded, allMatching } = selection;
+  if (loaded === 0 || selected === 0) {
+    return false;
+  }
+  return allMatching || selected === loaded ? true : "indeterminate";
+}
+
 export function createSelectionStore(): SelectionStore {
   const store = createStore<SelectionState>({
     ids: [],

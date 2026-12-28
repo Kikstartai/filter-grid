@@ -109,6 +109,7 @@ export const rowPicker = definePrimitive({
           change("selected", [], IMPERATIVE);
         }
       },
+      toggleAll: () => selection.toggleAll(IMPERATIVE),
       selectAll: () =>
         change("selected", [...context.options().order], IMPERATIVE),
     };

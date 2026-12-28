@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { canSelectMatching, createSelectionStore } from "./selection.ts";
+import {
+  canSelectMatching,
+  createSelectionStore,
+  mayOfferMatching,
+  readSelectAll,
+} from "./selection.ts";
 
 describe("the selection", () => {
   test("holds the rows a layout reports", () => {
@@ -49,5 +54,29 @@ describe("the selection", () => {
     expect(canSelectMatching({ ...offer, hasNext: false })).toBe(false);
     expect(canSelectMatching({ ...offer, grouped: true })).toBe(false);
     expect(canSelectMatching({ ...offer, selected: 0, loaded: 0 })).toBe(false);
+  });
+
+  test("the select all box is off, partly on or on by how many loaded rows are ticked", () => {
+    const none = { selected: 0, loaded: 3, allMatching: false };
+    expect(readSelectAll(none)).toBe(false);
+    expect(readSelectAll({ ...none, selected: 1 })).toBe("indeterminate");
+    expect(readSelectAll({ ...none, selected: 3 })).toBe(true);
+    expect(readSelectAll({ ...none, loaded: 0 })).toBe(false);
+  });
+
+  test("the select all box stays on while everything matching is selected and a page has just loaded", () => {
+    const next = { selected: 3, loaded: 6, allMatching: true };
+    expect(readSelectAll(next)).toBe(true);
+    expect(readSelectAll({ ...next, allMatching: false })).toBe(
+      "indeterminate",
+    );
+  });
+
+  test("the offer keeps its place from the first page to the last, never over one full page or groups", () => {
+    const first = { grouped: false, hasNext: true, pages: 1 };
+    expect(mayOfferMatching(first)).toBe(true);
+    expect(mayOfferMatching({ ...first, hasNext: false, pages: 2 })).toBe(true);
+    expect(mayOfferMatching({ ...first, hasNext: false })).toBe(false);
+    expect(mayOfferMatching({ ...first, grouped: true })).toBe(false);
   });
 });

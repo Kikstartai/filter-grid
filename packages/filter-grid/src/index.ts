@@ -504,7 +504,12 @@ export {
 export {
   canSelectMatching,
   createSelectionStore,
+  type LoadedSelection,
   type MatchingOffer,
+  type MatchingRoom,
+  mayOfferMatching,
+  readSelectAll,
+  type SelectAllState,
   type SelectionState,
   type SelectionStore,
 } from "./model/selection.ts";

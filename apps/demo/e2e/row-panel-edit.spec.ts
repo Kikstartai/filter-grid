@@ -133,23 +133,33 @@ test.describe("the editable row panel on /editing", () => {
     await expect(cell(page, 0, "title")).toHaveText("Mine");
   });
 
-  test("journey 4: in the list a card's panel edits and saves, and Edit is still offered in a grouped table", async ({
+  for (const { name, part } of [
+    { name: "List", part: "list" },
+    { name: "Cards", part: "cards" },
+  ]) {
+    test(`journey 4: in the ${part} a row's panel edits and saves, and the row shows it`, async ({
+      page,
+    }) => {
+      await openGrid(page, "/editing");
+      await page.getByRole("radio", { name }).click();
+      await expect(page).toHaveURL(new RegExp(`view-type=${part}`));
+      await page.locator("[data-row-open]").first().click();
+      await expect(panel(page)).toBeVisible();
+      await startPanelEdit(page);
+      await retypeTitle(page, "From the panel");
+      await button(page, "save").click();
+      await expect(editor(page, "title")).toHaveCount(0);
+      await expect(
+        page.locator(`[data-part=${part}] [data-open-row]`),
+      ).toContainText("From the panel");
+    });
+  }
+
+  test("journey 4: Edit is still offered in a grouped table's panel", async ({
     page,
   }) => {
     await openGrid(page, "/editing");
-    await page.getByRole("radio", { name: "Cards" }).click();
-    await expect(page).toHaveURL(/view-type=cards/);
-    await page.locator("[data-row-open]").first().click();
-    await expect(panel(page)).toBeVisible();
-    await startPanelEdit(page);
-    await retypeTitle(page, "From the list");
-    await button(page, "save").click();
-    await expect(editor(page, "title")).toHaveCount(0);
-    await expect(
-      page.locator(".fg-cards-slot[data-open-row]").first(),
-    ).toContainText("From the list");
-
-    await page.getByRole("radio", { name: "Table" }).click();
+    await openFirstRow(page);
     await groupButton(page).click();
     await page.locator('[data-group-entry="status"]').click();
     await page.keyboard.press("Escape");

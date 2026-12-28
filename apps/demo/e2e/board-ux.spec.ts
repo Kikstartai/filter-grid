@@ -87,43 +87,45 @@ test("journey 2: a hard reload of a static page's fixed-order board address neve
   ).toBe("");
 });
 
-test("journey 2: a cold list address keeps the Sort button in every frame it shows the list", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const missing: string[] = [];
-    (window as unknown as { sortMissing: string[] }).sortMissing = missing;
-    const take = () => {
-      const list = document.querySelector("[data-part=cards]");
-      const sort = document.querySelector("[data-part=sort-button]");
-      if (
-        list &&
-        list.getBoundingClientRect().width > 0 &&
-        (!sort || sort.getBoundingClientRect().width === 0)
-      ) {
-        missing.push("sort button");
-      }
-    };
-    new MutationObserver(take).observe(document, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-    });
-    const frame = () => {
-      take();
+for (const part of ["list", "cards"]) {
+  test(`journey 2: a cold ${part} address keeps the Sort button in every frame it shows the rows`, async ({
+    page,
+  }) => {
+    await page.addInitScript((name) => {
+      const missing: string[] = [];
+      (window as unknown as { sortMissing: string[] }).sortMissing = missing;
+      const take = () => {
+        const list = document.querySelector(`[data-part=${name}]`);
+        const sort = document.querySelector("[data-part=sort-button]");
+        if (
+          list &&
+          list.getBoundingClientRect().width > 0 &&
+          (!sort || sort.getBoundingClientRect().width === 0)
+        ) {
+          missing.push("sort button");
+        }
+      };
+      new MutationObserver(take).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+      const frame = () => {
+        take();
+        requestAnimationFrame(frame);
+      };
       requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
+    }, part);
+    await open(page, `/memory?view-type=${part}`);
+    await page.reload();
+    await expect(sortButton(page)).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { sortMissing: string[] }).sortMissing,
+      ),
+    ).toEqual([]);
   });
-  await open(page, "/memory?view-type=cards");
-  await page.reload();
-  await expect(sortButton(page)).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { sortMissing: string[] }).sortMissing,
-    ),
-  ).toEqual([]);
-});
+}
 
 test("journey 2: the static HTML of a board address carries the script that reads the view type before the first paint", async ({
   request,

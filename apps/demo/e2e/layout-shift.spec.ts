@@ -8,6 +8,8 @@ const PATHS = [
   "/orders?view-type=cards",
   "/orders?view-type=board",
   "/memory",
+  "/memory?view-type=list",
+  "/memory?view-type=cards",
   "/memory?view-type=board",
   "/restyled",
   "/restyled?f.status_code.in=paid",

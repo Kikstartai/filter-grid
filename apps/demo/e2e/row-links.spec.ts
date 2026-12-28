@@ -60,22 +60,27 @@ test.describe("row links on /components", () => {
     expect(await isSamePage(page)).toBe(true);
   });
 
-  test("journey 2: in the list, a click on the first card's title opens its page in the same document", async ({
-    page,
-  }) => {
-    await openGrid(page, "/components");
-    await page
-      .getByRole("radiogroup", { name: "View type" })
-      .getByRole("radio", { name: "Cards" })
-      .click();
-    const first = page.locator("[data-part=cards] [data-card]").first();
-    const link = first.getByRole("link");
-    const name = (await first.getAttribute("aria-label")) ?? "";
-    await markSamePage(page);
-    await link.click();
-    await expectItemPage(page, name);
-    expect(await isSamePage(page)).toBe(true);
-  });
+  for (const { name: viewType, part } of [
+    { name: "List", part: "list" },
+    { name: "Cards", part: "cards" },
+  ]) {
+    test(`journey 2: in the ${part}, a click on the first title opens its page in the same document`, async ({
+      page,
+    }) => {
+      await openGrid(page, "/components");
+      await page
+        .getByRole("radiogroup", { name: "View type" })
+        .getByRole("radio", { name: viewType })
+        .click();
+      const first = page.locator(`[data-part=${part}] [data-card]`).first();
+      const link = first.getByRole("link");
+      const name = (await first.getAttribute("aria-label")) ?? "";
+      await markSamePage(page);
+      await link.click();
+      await expectItemPage(page, name);
+      expect(await isSamePage(page)).toBe(true);
+    });
+  }
 
   test("journey 3: Tab to the table, ArrowDown, Enter opens the second row's page", async ({
     page,
@@ -152,21 +157,23 @@ test.describe("the catalog item page", () => {
 });
 
 test.describe("the catalog's row menu", () => {
-  test("Open in a card's menu goes to the same page as its title", async ({
-    page,
-  }) => {
-    await openGrid(page, "/components?view-type=cards");
-    const first = page.locator("[data-part=cards] [data-card]").first();
-    const name = (await first.getAttribute("aria-label")) ?? "";
-    await markSamePage(page);
-    await first.locator("[data-row-actions]").click();
-    await page
-      .locator("[data-part=row-actions-menu]")
-      .getByText("Open", { exact: true })
-      .click();
-    await expectItemPage(page, name);
-    expect(await isSamePage(page)).toBe(true);
-  });
+  for (const part of ["list", "cards"]) {
+    test(`Open in a row's menu in the ${part} goes to the same page as its title`, async ({
+      page,
+    }) => {
+      await openGrid(page, `/components?view-type=${part}`);
+      const first = page.locator(`[data-part=${part}] [data-card]`).first();
+      const name = (await first.getAttribute("aria-label")) ?? "";
+      await markSamePage(page);
+      await first.locator("[data-row-actions]").click();
+      await page
+        .locator("[data-part=row-actions-menu]")
+        .getByText("Open", { exact: true })
+        .click();
+      await expectItemPage(page, name);
+      expect(await isSamePage(page)).toBe(true);
+    });
+  }
 
   test("the rows on screen send no prefetch request", async ({ page }) => {
     const items: string[] = [];

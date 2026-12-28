@@ -216,22 +216,24 @@ test.describe("the row panel on /orders", () => {
     await expect(orderCell(page, 0)).toBeInViewport();
   });
 
-  test("in the list, Escape from the panel gives focus back to the open card", async ({
-    page,
-  }) => {
-    await openGrid(page, "/orders?view-type=cards");
-    await page.locator("[data-row-open]").first().click();
-    await expect(panel(page)).toBeVisible();
-    await page.keyboard.press("F6");
-    await expect(panel(page)).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(panel(page)).toHaveCount(0);
-    expect(
-      await page.evaluate(
-        () => document.activeElement?.closest("[data-card]") !== null,
-      ),
-    ).toBe(true);
-  });
+  for (const part of ["list", "cards"]) {
+    test(`in the ${part}, Escape from the panel gives focus back to the open row`, async ({
+      page,
+    }) => {
+      await openGrid(page, `/orders?view-type=${part}`);
+      await page.locator("[data-row-open]").first().click();
+      await expect(panel(page)).toBeVisible();
+      await page.keyboard.press("F6");
+      await expect(panel(page)).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(panel(page)).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.activeElement?.closest("[data-card]") !== null,
+        ),
+      ).toBe(true);
+    });
+  }
 });
 
 test("a grid without a panel leaves a row key in the URL alone", async ({

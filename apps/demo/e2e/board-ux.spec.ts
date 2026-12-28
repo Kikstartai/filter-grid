@@ -118,6 +118,9 @@ for (const part of ["list", "cards"]) {
     }, part);
     await open(page, `/memory?view-type=${part}`);
     await page.reload();
+    await expect(
+      page.locator(`[data-part=${part}] [data-card]`).first(),
+    ).toBeVisible();
     await expect(sortButton(page)).toBeVisible();
     expect(
       await page.evaluate(
